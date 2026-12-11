@@ -2,7 +2,7 @@
 
 Build, run, test and debug SDK-style .NET projects from a Neovim manager.
 
-[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.11%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/)
+[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.11%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 The manager lets you select a startup project and run the `dotnet` workflows of local console, library and ASP.NET Core development. Optional [nvim-dap](https://github.com/mfussenegger/nvim-dap) integration builds the project and starts `netcoredbg`.
 
@@ -176,4 +176,8 @@ dap.integrated_consol: unknown option
 
 Read [AGENTS.md](AGENTS.md) for the development workflow and the checks.
 
-This project is licensed under [GPL-3.0](LICENSE).
+## License
+
+Copyright (C) 2026 abner.
+
+dotnet-cli.nvim is free software under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).
