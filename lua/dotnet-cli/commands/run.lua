@@ -20,7 +20,14 @@ M.spec = {
       if state.profile then
         vim.list_extend(cmd, { "--launch-profile", state.profile })
       end
-      common.run(c, cmd, { cwd = state.root, interactive = true })
+      -- The PTY turns the MSBuild terminal logger on, and the output panel
+      -- shows each redraw as a line. An SDK of the 1xx band passes -tl:off to
+      -- the program, so the job sets the variable instead.
+      common.run(c, cmd, {
+        cwd = state.root,
+        interactive = true,
+        env = { MSBUILDTERMINALLOGGER = "off" },
+      })
     end)
   end,
 }
