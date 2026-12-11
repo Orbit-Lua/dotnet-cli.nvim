@@ -2,7 +2,7 @@
 
 Build, run, test and debug SDK-style .NET projects from a Neovim manager.
 
-[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.11%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 The manager lets you select a startup project and run the `dotnet` workflows of local console, library and ASP.NET Core development. Optional [nvim-dap](https://github.com/mfussenegger/nvim-dap) integration builds the project and starts `netcoredbg`.
 
@@ -12,7 +12,7 @@ Legacy .NET Framework projects, Visual Studio designers, cloud deployment and re
 
 Requirements:
 
-- Neovim 0.11 or later.
+- Neovim 0.12 or later.
 - A [.NET SDK](https://dotnet.microsoft.com/download) as `dotnet` on `PATH`.
 - [comet.nvim](https://github.com/Orbit-Lua/comet.nvim) for `:DotnetManager`.
 - Optional: [nvim-dap](https://github.com/mfussenegger/nvim-dap) and [netcoredbg](https://github.com/Samsung/netcoredbg) 3.2.0-1092 or later, for `:DotnetDebug` and `:DotnetAttach`.
@@ -51,7 +51,7 @@ nvim .
 
 1. Run `:DotnetManager`.
 2. Select **Workspace → Startup Project**, then `Demo.csproj`.
-3. Select **Build**.
+3. Select **Build**, then **Debug**.
 
 The right panel shows the `dotnet build` output and its status. Project lists show a scanning row at once and skip `bin` and `obj`.
 
@@ -65,6 +65,9 @@ The right panel shows the `dotnet build` output and its status. Project lists sh
 | Packages and solutions | List direct, transitive, outdated and vulnerable packages. Add, update or remove packages, edit central versions, use a lockfile, and manage NuGet sources, projects and solutions. |
 | Local tooling | List or restore local tools and workloads, run EF Core actions, and manage user secrets and the HTTPS development certificate. Secret values never appear in the output. |
 | Diagnostics and delivery | Collect counters, traces or dumps from a local process. Pack a NuGet package, publish to a local path, or create an item from a template. |
+| SDK | Create or update the SDK pin in `global.json`, and list the installed SDKs and runtimes. |
+
+**Run** sets `MSBUILDTERMINALLOGGER=off` for its job, because the output panel cannot draw the MSBuild terminal logger. Your program and its child processes inherit this variable.
 
 Comet keeps output per workspace session. In the output panel, press `i` or `a` to send a line to an interactive job. Press `<C-c>` to stop the current job.
 
@@ -172,12 +175,10 @@ dap.integrated_consol: unknown option
 | Debug adapter protocol for CoreCLR | netcoredbg |
 | C# completion, navigation and code actions | Your Roslyn LSP configuration |
 
-## Contributing
-
-Read [AGENTS.md](AGENTS.md) for the development workflow and the checks.
-
 ## License
 
 Copyright (C) 2026 abner.
 
 dotnet-cli.nvim is free software under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).
+
+To contribute, read [AGENTS.md](AGENTS.md) for the development workflow and the checks.
