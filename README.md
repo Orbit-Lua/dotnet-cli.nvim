@@ -4,6 +4,8 @@ Build, run, test and debug SDK-style .NET projects from a Neovim manager.
 
 [![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
+![The manager selects the startup project, builds it and runs it; the shell then runs the built assembly](docs/images/demo.gif)
+
 The manager lets you select a startup project and run the `dotnet` workflows of local console, library and ASP.NET Core development. Optional [nvim-dap](https://github.com/mfussenegger/nvim-dap) integration builds the project and starts `netcoredbg`.
 
 Legacy .NET Framework projects, Visual Studio designers, cloud deployment and remote debugging are out of scope. The [capability guide](docs/capabilities.md) lists each provider and limit.
