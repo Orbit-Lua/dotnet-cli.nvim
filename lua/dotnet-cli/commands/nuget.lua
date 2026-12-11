@@ -46,7 +46,7 @@ local function run_for_sources(action, selected, c)
       c:append("✓  " .. action .. ": " .. item._raw)
     else
       failed = failed + 1
-      c:append("\u{f00d}  Failed: " .. item._raw)
+      c:append("  Failed: " .. item._raw)
     end
     if index < #selected then
       c:append("")
@@ -56,9 +56,7 @@ local function run_for_sources(action, selected, c)
   if failed == 0 then
     c:append("✓  All " .. #selected .. " source(s) processed successfully")
   else
-    c:append(
-      "\u{f00d}  " .. failed .. " of " .. #selected .. " source(s) failed"
-    )
+    c:append("  " .. failed .. " of " .. #selected .. " source(s) failed")
   end
 end
 

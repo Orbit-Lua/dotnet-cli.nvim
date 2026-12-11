@@ -108,7 +108,7 @@ local function exit_reporter(opts, on_complete)
         end)
       end
     else
-      emit(job_ctx, "append", "\u{f00d}  Failed  (exit code " .. code .. ")")
+      emit(job_ctx, "append", "  Failed  (exit code " .. code .. ")")
       emit(job_ctx, "error", id)
     end
     if opts.on_exit then
