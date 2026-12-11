@@ -164,11 +164,6 @@ M.spec = {
   desc = "startup project, solution, configuration and launch profile",
   action = function(ctx)
     local current = workspace.current()
-    ctx:append("Root: " .. current.root)
-    ctx:append("Project: " .. (current.project or "none"))
-    ctx:append("Solution: " .. (current.solution or "none"))
-    ctx:append("Configuration: " .. current.configuration)
-    ctx:append("Framework: " .. (current.tfm or "project default"))
     ctx:select({
       { name = "Startup Project", _raw = "project", icon = "󰈚 " },
       { name = "Solution", _raw = "solution", icon = "󰨞 " },
@@ -192,6 +187,13 @@ M.spec = {
         end
       end,
     })
+    -- Comet binds the context to the Workspace page inside select. Before it,
+    -- the lines would land on the root page and stay there stale.
+    ctx:append("Root: " .. current.root)
+    ctx:append("Project: " .. (current.project or "none"))
+    ctx:append("Solution: " .. (current.solution or "none"))
+    ctx:append("Configuration: " .. current.configuration)
+    ctx:append("Framework: " .. (current.tfm or "project default"))
   end,
 }
 

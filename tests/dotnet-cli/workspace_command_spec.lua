@@ -42,3 +42,21 @@ describe("workspace project picker", function()
     project.get_csproj_files_async = original
   end)
 end)
+
+describe("workspace summary", function()
+  it("writes the summary after it opens the Workspace page", function()
+    -- A Comet context writes to the page that its last select opened.
+    local calls = {}
+    command.spec.action({
+      append = function(_, line)
+        table.insert(calls, line)
+      end,
+      select = function(_, _, opts)
+        table.insert(calls, "select " .. opts.title)
+      end,
+    })
+    assert.equals("select Workspace Action", calls[1])
+    assert.equals(6, #calls)
+    assert.is_truthy(calls[2]:match("^Root: "))
+  end)
+end)
