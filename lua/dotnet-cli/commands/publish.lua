@@ -26,7 +26,7 @@ end
 M.configure_profile = function(project_dir, ctx)
   local csproj_files = vim.fn.glob(project_dir .. "/*.csproj", false, true)
   if #csproj_files == 0 then
-    ctx:append("⚠  No .csproj found in " .. project_dir)
+    ctx:append("\u{f071}  No .csproj found in " .. project_dir)
     return
   end
 
@@ -34,13 +34,17 @@ M.configure_profile = function(project_dir, ctx)
   local target_fw =
     csproj_content:match("<TargetFramework>(.+)</TargetFramework>")
   if not target_fw then
-    ctx:append("⚠  Could not detect TargetFramework from " .. csproj_files[1])
+    ctx:append(
+      "\u{f071}  Could not detect TargetFramework from " .. csproj_files[1]
+    )
     return
   end
 
   local template_path = plugin_dir .. "/template/dotnet.csproj"
   if vim.fn.filereadable(template_path) ~= 1 then
-    ctx:append("⚠  Publish-profile template not found: " .. template_path)
+    ctx:append(
+      "\u{f071}  Publish-profile template not found: " .. template_path
+    )
     return
   end
 

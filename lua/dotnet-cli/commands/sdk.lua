@@ -47,7 +47,7 @@ M.spec_list_runtimes = {
 ---@param version string
 local function update_global_json(c, existing, version)
   if not sdk.set_global_json_version(version) then
-    c:append("✗  Failed to parse existing global.json")
+    c:append("\u{f00d}  Failed to parse existing global.json")
     return
   end
   c:clear()
@@ -67,7 +67,7 @@ local function create_global_json(c, version)
   if vim.v.shell_error == 0 then
     c:append("✓  Created global.json  (SDK " .. version .. ")")
   else
-    c:append("✗  Error: " .. out)
+    c:append("\u{f00d}  Error: " .. out)
   end
 end
 
