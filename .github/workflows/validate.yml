@@ -17,10 +17,10 @@ env:
   NEOVIM_VERSION: v0.12.5
   STYLUA_VERSION: 2.4.0
   NETCOREDBG_VERSION: 3.2.0-1092
-  # Test dependency revisions match the OrbitVim lock file. telemetry.lua is
-  # pinned to its 0.1.1 release.
+  # Test dependencies are pinned to full commit SHAs. telemetry.lua is pinned
+  # to its 0.1.1 release. The demo recorder reads COMET_REVISION.
   PLENARY_REVISION: 74b06c6c75e4eeb3108ec01852001636d85a932b
-  COMET_REVISION: b30afe9e5fcd5445804e584eb1cadf68c64873fe
+  COMET_REVISION: 71c179eab2b7b5997da3c9a0dd144b0ffe70a02e
   NVIM_DAP_REVISION: 8aba1e3805438ee6f74207e0b7385ef951bb9945
   TELEMETRY_REVISION: d6fdcf1d0ceb578c7ffc92099c46df9747bf41d1
 
