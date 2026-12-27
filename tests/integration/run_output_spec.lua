@@ -69,7 +69,7 @@ local function wait(ctx)
   return status, vim.api.nvim_buf_get_lines(ctx.target_buf, 0, -1, false)
 end
 
-describe("Run action output", function()
+describe("interactive run output", function()
   local cwd, root, run, restore
   before_each(function()
     assert.equals(1, vim.fn.executable("dotnet"), "dotnet is required")
@@ -95,30 +95,44 @@ describe("Run action output", function()
     workspace.reset()
   end)
 
-  it("shows no terminal logger progress in its PTY", function()
-    local argv
-    job.run = function(cmd, ...)
-      argv = cmd
-      return run(cmd, ...)
-    end
-    local ctx = open_context("run-pty")
-    require("dotnet-cli.commands.run").spec.action(ctx)
-    local status, lines = wait(ctx)
-    local text = table.concat(lines, "\n")
-    assert.equals("done", status, text)
-    -- An SDK of the 1xx band passes `-tl:off` to the program.
-    assert.is_true(vim.tbl_contains(lines, "run output 0"), text)
-    for _, line in ipairs(lines) do
-      assert.is_nil(vim.trim(line):match("^%(%d+%.%ds%)$"), text)
-    end
+  local actions = {
+    ["Run"] = function(ctx)
+      require("dotnet-cli.commands.run").spec.action(ctx)
+    end,
+    ["Command Line"] = function(ctx)
+      require("dotnet-cli.command_line").submit(
+        workspace.current(),
+        "dotnet run",
+        ctx
+      )
+    end,
+  }
+  for name, action in pairs(actions) do
+    it(name .. " shows no terminal logger progress in its PTY", function()
+      local argv
+      job.run = function(cmd, ...)
+        argv = cmd
+        return run(cmd, ...)
+      end
+      local ctx = open_context("run-pty-" .. name)
+      action(ctx)
+      local status, lines = wait(ctx)
+      local text = table.concat(lines, "\n")
+      assert.equals("done", status, text)
+      -- An SDK of the 1xx band passes `-tl:off` to the program.
+      assert.is_true(vim.tbl_contains(lines, "run output 0"), text)
+      for _, line in ipairs(lines) do
+        assert.is_nil(vim.trim(line):match("^%(%d+%.%ds%)$"), text)
+      end
 
-    -- The same command line without a PTY shows the same program output.
-    job.run = run
-    local piped = open_context("run-pipe")
-    job.run(argv, piped, nil, { cwd = root })
-    local piped_status, piped_lines = wait(piped)
-    local piped_text = table.concat(piped_lines, "\n")
-    assert.equals("done", piped_status, piped_text)
-    assert.is_truthy(piped_text:find("run output", 1, true), piped_text)
-  end)
+      -- The same command line without a PTY shows the same program output.
+      job.run = run
+      local piped = open_context("run-pipe-" .. name)
+      job.run(argv, piped, nil, { cwd = root })
+      local piped_status, piped_lines = wait(piped)
+      local piped_text = table.concat(piped_lines, "\n")
+      assert.equals("done", piped_status, piped_text)
+      assert.is_truthy(piped_text:find("run output", 1, true), piped_text)
+    end)
+  end
 end)

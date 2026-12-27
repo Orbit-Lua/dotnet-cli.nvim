@@ -3,6 +3,13 @@ local project = require("dotnet-cli.project")
 
 local M = {}
 
+---Environment of a PTY job that runs MSBuild. A PTY turns the MSBuild terminal
+---logger on, and the output panel shows each redraw as a line. An SDK of the
+---1xx band passes `-tl:off` to the program of `dotnet run`, so the job sets the
+---variable instead.
+---@type table<string, string>
+M.msbuild_pty_env = { MSBUILDTERMINALLOGGER = "off" }
+
 ---Run a command in a Comet context; an interactive run gets a terminal.
 ---@param ctx CometCtx
 ---@param argv string[]

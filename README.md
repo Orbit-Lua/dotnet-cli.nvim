@@ -69,7 +69,7 @@ The right panel shows the `dotnet build` output and its status. Project lists sh
 | Diagnostics and delivery | Collect counters, traces or dumps from a local process. Pack a NuGet package, publish to a local path, or create an item from a template. |
 | SDK | Create or update the SDK pin in `global.json`, and list the installed SDKs and runtimes. |
 
-**Run** sets `MSBUILDTERMINALLOGGER=off` for its job, because the output panel cannot draw the MSBuild terminal logger. Your program and its child processes inherit this variable.
+**Run**, **Watch**, and the `run` and `test` commands of **Command Line** set `MSBUILDTERMINALLOGGER=off` for their job. The output panel cannot draw the MSBuild terminal logger. Your program and its child processes inherit this variable.
 
 Comet keeps output per workspace session. In the output panel, press `i` or `a` to send a line to an interactive job. Press `<C-c>` to stop the current job.
 

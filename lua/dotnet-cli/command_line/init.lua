@@ -348,11 +348,13 @@ function M.submit(context, text, ctx)
   add_selection(argv, context)
   local interactive = argv[2] == "run" or argv[2] == "test"
   vim.list_extend(argv, application)
-  require("dotnet-cli.commands.common").run(
-    ctx,
-    argv,
-    { cwd = context.root, echo = false, interactive = interactive }
-  )
+  local common = require("dotnet-cli.commands.common")
+  common.run(ctx, argv, {
+    cwd = context.root,
+    echo = false,
+    interactive = interactive,
+    env = interactive and common.msbuild_pty_env or nil,
+  })
 end
 
 M.spec = {

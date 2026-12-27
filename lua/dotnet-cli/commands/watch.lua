@@ -27,7 +27,11 @@ M.spec = {
         common.project(c, function(f, c2)
           local cmd = { "dotnet", "watch", mode, "--project", f }
           local state = workspace.current()
-          common.run(c2, cmd, { cwd = state.root, interactive = true })
+          common.run(c2, cmd, {
+            cwd = state.root,
+            interactive = true,
+            env = common.msbuild_pty_env,
+          })
         end)
       end,
     })
