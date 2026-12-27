@@ -9,8 +9,11 @@ local tools = {
   dump = { command = "dotnet-dump", extension = ".dmp" },
 }
 
-local function local_tool(root, command)
-  local path = vim.fs.joinpath(root, ".config", "dotnet-tools.json")
+---Return whether one tool manifest declares a command.
+---@param path string
+---@param command string
+---@return boolean
+local function declares(path, command)
   if vim.fn.filereadable(path) ~= 1 then
     return false
   end
@@ -29,6 +32,18 @@ local function local_tool(root, command)
     end
   end
   return false
+end
+
+---Look for a command in both manifest paths of the .NET SDK. SDK 10.0.4xx
+---creates the manifest beside the solution instead of in `.config`.
+---@param root string
+---@param command string
+---@return boolean
+local function local_tool(root, command)
+  return declares(
+    vim.fs.joinpath(root, ".config", "dotnet-tools.json"),
+    command
+  ) or declares(vim.fs.joinpath(root, "dotnet-tools.json"), command)
 end
 
 ---Build a diagnostic tool command from PATH or the local tool manifest.

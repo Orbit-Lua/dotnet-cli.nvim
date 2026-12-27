@@ -23,6 +23,28 @@ describe(".NET diagnostics commands", function()
     end
   )
 
+  it("runs a tool that either local manifest path declares", function()
+    local root = vim.fn.tempname()
+    local path = vim.env.PATH
+    vim.env.PATH = root
+    for _, directory in ipairs({ root, root .. "/.config" }) do
+      vim.fn.mkdir(directory, "p")
+      assert.is_nil(diagnostics.tool_cmd("trace", root))
+      local manifest = directory .. "/dotnet-tools.json"
+      vim.fn.writefile(
+        { '{"tools":{"dotnet-trace":{"commands":["dotnet-trace"]}}}' },
+        manifest
+      )
+      assert.are.same(
+        { "dotnet", "tool", "run", "dotnet-trace", "--", "ps" },
+        diagnostics.tool_cmd("trace", root, { "ps" })
+      )
+      vim.fn.delete(manifest)
+    end
+    vim.env.PATH = path
+    vim.fn.delete(root, "rf")
+  end)
+
   it("builds trace and dump collection arguments", function()
     assert.are.same({
       "collect",
