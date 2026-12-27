@@ -1,4 +1,6 @@
+local comet = require("comet")
 local job = require("dotnet-cli.job")
+local state = require("comet.state")
 local workspace = require("dotnet-cli.workspace")
 
 local PROJECT = [[
@@ -10,25 +12,21 @@ local PROJECT = [[
 </Project>
 ]]
 
----A Comet context that collects each output line and the end of the run.
-local function collector()
-  local ctx = { lines = {} }
-  function ctx:clear() end
-  function ctx:append(line)
-    table.insert(self.lines, line)
-  end
-  function ctx:write(lines)
-    vim.list_extend(self.lines, lines)
-  end
-  function ctx:start_async_task() end
-  function ctx:set_status() end
-  function ctx:done()
-    self.finished = "done"
-  end
-  function ctx:error()
-    self.finished = "error"
-  end
-  return ctx
+---Open a palette and return the context of its only action.
+---@param session_id string
+---@return CometCtx
+local function open_context(session_id)
+  local context
+  comet.open({
+    {
+      name = "Run",
+      action = function(ctx)
+        context = ctx
+      end,
+    },
+  }, { session_id = session_id, insert_mode = false })
+  require("comet.action").run_selected()
+  return context
 end
 
 -- MSBuild turns its terminal logger off in CI and under coding agents, which
@@ -57,11 +55,18 @@ local function user_terminal_environment()
   end
 end
 
+---Wait for the end of the run.
+---@param ctx CometCtx
+---@return string status
+---@return string[] lines lines of the output panel
 local function wait(ctx)
+  local status
   assert.is_true(vim.wait(90000, function()
-    return ctx.finished ~= nil
+    local task = state.running_tasks[ctx.page_id]
+    status = task and task.status
+    return status == "done" or status == "error"
   end, 50))
-  return table.concat(ctx.lines, "\n")
+  return status, vim.api.nvim_buf_get_lines(ctx.target_buf, 0, -1, false)
 end
 
 describe("Run action output", function()
@@ -84,6 +89,9 @@ describe("Run action output", function()
     workspace.select_project(root .. "/RunOutput.csproj", { root = root })
   end)
   after_each(function()
+    if state.is_open() then
+      require("comet.ui.window").close()
+    end
     job.run = run
     restore()
     vim.fn.chdir(cwd)
@@ -96,22 +104,24 @@ describe("Run action output", function()
       argv = cmd
       return run(cmd, ...)
     end
-    local ctx = collector()
+    local ctx = open_context("run-pty")
     require("dotnet-cli.commands.run").spec.action(ctx)
-    local text = wait(ctx)
-    assert.equals("done", ctx.finished, text)
+    local status, lines = wait(ctx)
+    local text = table.concat(lines, "\n")
+    assert.equals("done", status, text)
     -- An SDK of the 1xx band passes `-tl:off` to the program.
-    assert.is_truthy(text:find("run output 0", 1, true), text)
-    for _, line in ipairs(ctx.lines) do
+    assert.is_true(vim.tbl_contains(lines, "run output 0"), text)
+    for _, line in ipairs(lines) do
       assert.is_nil(vim.trim(line):match("^%(%d+%.%ds%)$"), text)
     end
 
     -- The same command line without a PTY shows the same program output.
     job.run = run
-    local piped = collector()
+    local piped = open_context("run-pipe")
     job.run(argv, piped, nil, { cwd = root })
-    local piped_text = wait(piped)
-    assert.equals("done", piped.finished, piped_text)
+    local piped_status, piped_lines = wait(piped)
+    local piped_text = table.concat(piped_lines, "\n")
+    assert.equals("done", piped_status, piped_text)
     assert.is_truthy(piped_text:find("run output", 1, true), piped_text)
   end)
 end)

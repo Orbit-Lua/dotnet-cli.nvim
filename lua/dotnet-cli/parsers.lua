@@ -77,19 +77,25 @@ end
 
 ---Create a filter that removes terminal control sequences from PTY output.
 ---The filter keeps a sequence that a job chunk splits until the next chunk, and
----drops a line that held only control sequences.
+---drops a line that held only control sequences. The last item of a chunk stays,
+---because it tells if the line ended. An empty first item stays when it ends a
+---line with text.
 ---@return fun(lines: string[]): string[]
 M.terminal_filter = function()
-  local pending = ""
+  local pending, open = "", false
   return function(lines)
     local output = {}
     for index, line in ipairs(lines) do
       local text, rest, stripped = strip_sequences(pending .. line)
-      pending = index == #lines and rest or ""
-      if not stripped or text:gsub("\r", "") ~= "" then
+      local last = index == #lines
+      local visible = text:gsub("\r", "") ~= ""
+      if last or open or visible or not stripped then
         output[#output + 1] = text
       end
+      pending = last and rest or ""
+      open = last and (open or visible)
     end
+
     return output
   end
 end

@@ -16,7 +16,7 @@ Requirements:
 
 - Neovim 0.12 or later.
 - A [.NET SDK](https://dotnet.microsoft.com/download) as `dotnet` on `PATH`.
-- [comet.nvim](https://github.com/Orbit-Lua/comet.nvim) for `:DotnetManager`.
+- [comet.nvim](https://github.com/Orbit-Lua/comet.nvim) for `:DotnetManager`, in a revision that has `ctx:writer()`.
 - Optional: [nvim-dap](https://github.com/mfussenegger/nvim-dap) and [netcoredbg](https://github.com/Samsung/netcoredbg) 3.2.0-1092 or later, for `:DotnetDebug` and `:DotnetAttach`.
 - Optional: `dotnet-ef`, `dotnet-counters`, `dotnet-trace` and `dotnet-dump` for their actions. A global install or a local tool manifest works.
 - Optional: [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for file icons. The manager has fallback icons.
