@@ -48,4 +48,4 @@ test-integration:
 
 # Build a .NET fixture and debug it with netcoredbg
 test-debug:
-    nvim --headless --noplugin -i NONE -u tests/minimal_init.lua -l tests/native_debug.lua
+    nvim --headless --clean -i NONE -l tests/debug.lua

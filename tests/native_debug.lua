@@ -77,7 +77,8 @@ local ok, err = pcall(function()
     vim.wait(30000, function()
       return stopped ~= nil or #messages > 0
     end, 20),
-    "debug launch timed out"
+    "debug launch timed out. Arch's dotnet-runtime 11.0.1 with netcoredbg 3.1.3 "
+      .. "times out here; use another build of the runtime."
   )
   assert(stopped, table.concat(messages, "\n"))
   assert(stopped.reason == "breakpoint", "expected a source breakpoint")
