@@ -19,7 +19,7 @@ env:
   # Test dependencies are pinned to full commit SHAs. telemetry.lua is pinned
   # to its 0.2.0 release. The demo recorder reads COMET_REVISION.
   PLENARY_REVISION: 74b06c6c75e4eeb3108ec01852001636d85a932b
-  COMET_REVISION: 85f373a57e503525591426d9678d45833d1bb7fd
+  COMET_REVISION: e98892801c485bd02b0a08f832a052fe31688c86
   # orbit.nvim locks the same nvim-dap commit.
   NVIM_DAP_REVISION: e03a0f2b786ccbf3398ed445d9700df8ed1e7627
   TELEMETRY_REVISION: 17a6f10bd4e8cad19640371eea78d9cd9643ae9f
