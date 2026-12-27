@@ -195,6 +195,74 @@ describe("dotnet command entry", function()
     )
   end)
 
+  describe("with Microsoft.Testing.Platform", function()
+    local sdk = require("dotnet-cli.sdk")
+    local get_major, major
+    before_each(function()
+      get_major, major = sdk.get_major, 10
+      sdk.get_major = function()
+        return major
+      end
+      vim.fn.writefile(
+        { '{"test":{"runner":"Microsoft.Testing.Platform"}}' },
+        root .. "/global.json"
+      )
+    end)
+    after_each(function()
+      sdk.get_major = get_major
+    end)
+
+    local defaults = { "--configuration", "Release", "--framework", "net10.0" }
+    local cases = {
+      ["names the project with an option and draws no progress"] = {
+        "dotnet test",
+        { "--project", "<project>", "--no-progress" },
+      },
+      ["keeps a typed target and progress option"] = {
+        "dotnet test --project Other.csproj --progress on",
+        { "--project", "Other.csproj", "--progress", "on" },
+      },
+      ["uses the VSTest form before SDK 10"] = {
+        "dotnet test",
+        { "<project>" },
+        9,
+      },
+    }
+    for name, case in pairs(cases) do
+      it(name, function()
+        major = case[3] or major
+        input(case[1])
+        action.run_selected()
+        local expected = vim.list_extend({ "test" }, case[2])
+        for i, value in ipairs(expected) do
+          expected[i] = value == "<project>" and root .. "/App.csproj" or value
+        end
+        assert.same(
+          vim.list_extend(expected, defaults),
+          vim.list_slice(commands[1].argv, 2)
+        )
+      end)
+    end
+
+    it("draws no progress in Watch Test", function()
+      window.close()
+      comet.open(
+        { require("dotnet-cli.commands.watch").spec },
+        { session_id = root .. "/watch", insert_mode = false }
+      )
+      action.run_selected()
+      action.move(1)
+      action.run_selected()
+      assert.same({
+        "watch",
+        "test",
+        "--project",
+        root .. "/App.csproj",
+        "--no-progress",
+      }, vim.list_slice(commands[1].argv, 2))
+    end)
+  end)
+
   it("preserves explicit directory operands after SDK options", function()
     input("dotnet build --configuration Debug ./src/App")
     action.run_selected()

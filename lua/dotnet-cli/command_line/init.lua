@@ -277,13 +277,39 @@ local function names_project(argv)
   return false
 end
 
+---Add the selected project to a Microsoft.Testing.Platform run. SDK 10.0.1xx
+---accepts it only as an option. The output panel cannot redraw progress rows.
+---@param argv string[]
+---@param context DotnetCliWorkspaceContext
+local function add_native_test(argv, context)
+  local has_target = names_project(argv)
+  for _, name in ipairs({ "--project", "--solution", "--test-modules" }) do
+    has_target = has_target or select(2, option(argv, name)) == true
+  end
+  if context.project and not has_target then
+    vim.list_extend(argv, { "--project", context.project })
+  end
+
+  if
+    not select(2, option(argv, "--progress"))
+    and not vim.tbl_contains(argv, "--no-progress")
+  then
+    argv[#argv + 1] = "--no-progress"
+  end
+end
+
 ---Add the selected project, configuration, framework and build output where
 ---the user did not type them.
 ---@param argv string[]
 ---@param context DotnetCliWorkspaceContext
 local function add_selection(argv, context)
   local command = argv[2]
-  if context.project and project_commands[command] then
+  if
+    command == "test"
+    and require("dotnet-cli.commands.testing").native(context.root)
+  then
+    add_native_test(argv, context)
+  elseif context.project and project_commands[command] then
     if not names_project(argv) then
       table.insert(argv, 3, context.project)
     end

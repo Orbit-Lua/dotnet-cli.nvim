@@ -1,6 +1,7 @@
 -- dotnet-cli.nvim commands: Watch (NEW)
 -- Hot-reload development with `dotnet watch`.
 local common = require("dotnet-cli.commands.common")
+local testing = require("dotnet-cli.commands.testing")
 local workspace = require("dotnet-cli.workspace")
 
 local M = {}
@@ -27,6 +28,11 @@ M.spec = {
         common.project(c, function(f, c2)
           local cmd = { "dotnet", "watch", mode, "--project", f }
           local state = workspace.current()
+          if mode == "test" and testing.native(state.root) then
+            -- The output panel cannot redraw progress rows.
+            cmd[#cmd + 1] = "--no-progress"
+          end
+
           common.run(c2, cmd, {
             cwd = state.root,
             interactive = true,

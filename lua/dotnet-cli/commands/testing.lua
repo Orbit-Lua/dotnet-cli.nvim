@@ -89,6 +89,21 @@ M.runner = function(root)
   return runner_from_global(root or workspace.current().root)
 end
 
+---Return whether `dotnet test` itself runs Microsoft.Testing.Platform. It then
+---takes the project as an option. SDK 9 and earlier run it through VSTest.
+---@param runner? "vstest"|"mtp"
+---@param major? number SDK major version
+---@return boolean
+local function is_native(runner, major)
+  return runner == "mtp" and major ~= nil and major >= 10
+end
+
+---@param root string
+---@return boolean
+M.native = function(root)
+  return is_native(M.runner(root), sdk.get_major(root))
+end
+
 local function resolve_runner(opts)
   if opts.runner then
     return opts.runner
@@ -147,7 +162,7 @@ M.command = function(project, mode, opts)
   local root = opts.root or workspace.current().root
   local runner = resolve_runner(opts) or "vstest"
   local major = opts.sdk_major or sdk.get_major(root)
-  local mtp_native = runner == "mtp" and major and major >= 10
+  local mtp_native = is_native(runner, major)
   local cmd = { "dotnet", "test" }
   if mtp_native then
     vim.list_extend(cmd, { "--project", project })
