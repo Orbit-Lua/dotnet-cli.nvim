@@ -281,6 +281,24 @@ local function results_dir(project)
   return path
 end
 
+---Create the callback of one output stream. It joins a line that job chunks
+---split, and keeps the lines of the other stream apart.
+---@param output string[] receives the lines of both streams
+---@return fun(id: integer, chunk: string[])
+local function line_collector(output)
+  local open
+  return function(_, chunk)
+    for index, text in ipairs(chunk) do
+      if index > 1 or not open then
+        open = #output + 1
+        output[open] = ""
+      end
+
+      output[open] = output[open] .. text
+    end
+  end
+end
+
 local function run_test(ctx, project, mode, filter)
   local selected = workspace.current()
   local capabilities, err = M.capabilities(project, { root = selected.root })
@@ -318,12 +336,8 @@ local function run_test(ctx, project, mode, filter)
   })
   common.run(ctx, cmd, {
     cwd = selected.root,
-    on_stdout = function(_, lines)
-      vim.list_extend(output, lines or {})
-    end,
-    on_stderr = function(_, lines)
-      vim.list_extend(output, lines or {})
-    end,
+    on_stdout = line_collector(output),
+    on_stderr = line_collector(output),
     on_exit = function(code)
       vim.schedule(function()
         local locations = parsers.stack_locations(output)

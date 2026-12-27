@@ -2,6 +2,36 @@ local job = require("dotnet-cli.job")
 local sdk = require("dotnet-cli.sdk")
 local testing = require("dotnet-cli.commands.testing")
 
+---Run all tests of a project in a real manager page with a stubbed process.
+---@param root string
+---@return table options options of the `jobstart` call
+local function run_all(root)
+  local project = vim.fs.joinpath(root, "Tests.csproj")
+  vim.fn.writefile({}, project)
+  local workspace = require("dotnet-cli.workspace")
+  workspace.reset()
+  workspace.activate(root)
+  workspace.select_project(project, { root = root })
+
+  local jobstart, options = vim.fn.jobstart, nil
+  vim.fn.jobstart = function(_, opts)
+    options = opts
+    return 7
+  end
+  require("comet").open(
+    { testing.spec },
+    { session_id = "testing-spec", insert_mode = false }
+  )
+  local action = require("comet.action")
+  local ok, err = pcall(function()
+    action.run_selected() -- Test Explorer
+    action.run_selected() -- Run All
+  end)
+  vim.fn.jobstart = jobstart
+  assert(ok, err)
+  return assert(options, "no test process started")
+end
+
 describe("testing command", function()
   local tmp
   local original_env
@@ -26,6 +56,25 @@ describe("testing command", function()
     sdk.get_major = original_major
     testing._reset_capabilities()
     vim.fn.delete(tmp, "rf")
+  end)
+
+  it("finds a source location that output chunks split", function()
+    vim.fn.setqflist({}, "r")
+    local options = run_all(tmp)
+    options.on_stdout(7, { "  Failed Bad", "   at Sample.Bad() in /src/Te" })
+    options.on_stderr(7, { "a message on the other stream", "" })
+    options.on_stdout(7, { "sts.cs:li" })
+    options.on_stdout(7, { "ne 42\r", "" })
+    options.on_exit(7, 1, "exit")
+
+    assert.is_true(vim.wait(1000, function()
+      return #vim.fn.getqflist() > 0
+    end))
+    local entry = vim.fn.getqflist()[1]
+    local file = vim.fn.bufname(entry.bufnr)
+    assert.are.equal("Tests.cs", vim.fn.fnamemodify(file, ":t"))
+    assert.are.equal(42, entry.lnum)
+    require("comet.ui.window").close()
   end)
 
   it("uses the nearest global.json runner setting", function()
