@@ -69,6 +69,8 @@ The right panel shows the `dotnet build` output and its status. Project lists sh
 | Diagnostics and delivery | Collect counters, traces or dumps from a local process. Pack a NuGet package, publish to a local path, or create an item from a template. |
 | SDK | Create or update the SDK pin in `global.json`, and list the installed SDKs and runtimes. |
 
+![The output panel answers a program that asks for a name; the Test Explorer finds a failed test, and after an edit both tests pass](docs/images/tests.gif)
+
 **Run**, **Watch**, and the `run` and `test` commands of **Command Line** set `MSBUILDTERMINALLOGGER=off` for their job. The output panel cannot draw the MSBuild terminal logger. Your program and its child processes inherit this variable.
 
 With Microsoft.Testing.Platform on .NET SDK 10 or later, **Watch Test** and the `test` command of **Command Line** add `--no-progress`. The panel cannot redraw progress rows.
