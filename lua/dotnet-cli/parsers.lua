@@ -92,6 +92,7 @@ M.terminal_filter = function()
       if last or open or visible or not stripped then
         output[#output + 1] = text
       end
+
       pending = last and rest or ""
       open = last and (open or visible)
     end

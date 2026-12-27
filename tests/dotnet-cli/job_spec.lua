@@ -101,6 +101,7 @@ describe("job output", function()
       for _, chunk in ipairs(case[1]) do
         run.stdout(chunk)
       end
+
       assert.are.same(case[2], run.lines())
     end)
   end
