@@ -28,7 +28,7 @@ files '*.md' && markdown=("${FILES[@]}")
 files '*.sh' && shell=("${FILES[@]}")
 files '*.yml' .yamlfmt && yaml=("${FILES[@]}")
 files '*.toml' && toml=("${FILES[@]}")
-files '*.csproj' && msbuild=("${FILES[@]}")
+files '*.csproj' '*.slnx' && msbuild=("${FILES[@]}")
 
 if [[ ${1:-} == --fix ]]; then
   rumdl fmt --no-cache "${markdown[@]}"

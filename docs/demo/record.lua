@@ -1,5 +1,5 @@
--- Record the README GIF from a pushed commit, in a disposable session.
--- Usage: nvim -l docs/demo/record.lua [--out DIR] [--rehearse]
+-- Record the README GIFs from a pushed commit, in a disposable session.
+-- Usage: nvim -l docs/demo/record.lua [--out DIR] [--rehearse [--tape NAME]]
 -- See README.md in this directory.
 local uv = vim.uv
 local DEMO = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
@@ -14,17 +14,39 @@ local COMET_URL = "https://github.com/Orbit-Lua/comet.nvim.git"
 local ACCOUNT = "demo"
 local HOME = "/home/" .. ACCOUNT
 local HOST = "demo"
-local PROJECT = HOME .. "/Demo"
-local FIXTURE = { "Demo.csproj", "Program.cs" }
 local GREETING = "Hello from dotnet-cli.nvim!"
 local PROOF = "dotnet bin/Debug/net10.0/Demo.dll"
-local COMMANDS = { "nvim Program.cs", PROOF }
-local GIF = {
-  name = "demo.gif",
-  width = 1280,
-  height = 720,
-  seconds = 30,
-  bytes = 2000000,
+local WIDTH, HEIGHT = 1280, 720
+local BYTES = 2000000
+
+---@class DotnetCli.DemoTape
+---@field name string Tape file name and GIF file name, without the extension.
+---@field project string Directory below `fixture/` and below the session home.
+---@field commands string[] Shell commands of the tape, in order.
+---@field seconds number The longest duration of the GIF.
+---@field solution? string Solution that the hidden setup restores with its NuGet packages.
+---@field edit? {file: string, from: string, to: string} The one change that the story makes.
+
+---@type DotnetCli.DemoTape[]
+local TAPES = {
+  {
+    name = "demo",
+    project = "Demo",
+    commands = { "nvim Program.cs", PROOF },
+    seconds = 30,
+  },
+  {
+    name = "tests",
+    project = "Greeter",
+    commands = { "nvim src/Greeter/Greeting.cs" },
+    seconds = 50,
+    solution = "Greeter.slnx",
+    edit = {
+      file = "src/Greeter/Greeting.cs",
+      from = "{name}",
+      to = "{name.Trim()}",
+    },
+  },
 }
 local ENTER = [[Type 'source "$DOTNET_DEMO_ENTER"']]
 local GIF_FILTER = "fps=15,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];"
@@ -180,6 +202,8 @@ local function enter(root, argv)
     ffi.C.mount(vim.fs.joinpath(root, "home"), HOME, nil, bind, nil) == 0,
     "cannot bind"
   )
+  -- The VSTest runner talks to its test host over loopback, which starts down.
+  run({ "ip", "link", "set", "lo", "up" })
   assert(ffi.C.sethostname(HOST, #HOST) == 0, "cannot set the host name")
   assert(ffi.C.clearenv() == 0)
   for name, value in pairs(environment) do
@@ -187,6 +211,11 @@ local function enter(root, argv)
   end
 
   assert(ffi.C.chdir(HOME) == 0)
+  -- As root, VSTest prints a warning about its artifact directory. An inner user
+  -- namespace gives the command an ordinary user ID.
+  local user =
+    { "unshare", "--user", "--map-user=1000", "--map-group=1000", "--" }
+  argv = vim.list_extend(user, argv)
   local list = ffi.new("const char *[?]", #argv + 1)
   for index, value in ipairs(argv) do
     list[index - 1] = value
@@ -197,21 +226,23 @@ local function enter(root, argv)
 end
 
 ---Reject a tape that types anything before its hidden line enters the session.
-local function check_tape()
+---@param tape DotnetCli.DemoTape
+local function check_tape(tape)
   local hidden = false
-  for line in vim.gsplit(read(vim.fs.joinpath(DEMO, "demo.tape")), "\n") do
+  local file = tape.name .. ".tape"
+  for line in vim.gsplit(read(vim.fs.joinpath(DEMO, file)), "\n") do
     if line == "Hide" or line == "Show" then
       hidden = line == "Hide"
     elseif vim.startswith(line, "Type") then
       if line ~= ENTER or not hidden then
-        reject("demo.tape must enter the session first, hidden")
+        reject(file .. " must enter the session first, hidden")
       end
 
       return
     end
   end
 
-  reject("demo.tape never enters the session")
+  reject(file .. " never enters the session")
 end
 
 ---The commit to record: a clean worktree whose HEAD is on origin/main.
@@ -301,49 +332,83 @@ local function require_clean_trees(root, moment)
   end
 end
 
----Reject a project that differs from the fixture. Before the tape, the project
----holds only the fixture files; after it, the build output too.
----@param root string
----@param fixture string
----@param before boolean
-local function check_project(root, fixture, before)
-  local project = vim.fs.joinpath(root, "home", vim.fs.basename(PROJECT))
-  if before then
-    local names = {}
-    for name in vim.fs.dir(project) do
+---Each file below a directory, as sorted relative paths, without build output.
+---@param directory string
+---@return string[]
+local function files_below(directory)
+  local names = {}
+  for name, kind in vim.fs.dir(directory, { depth = math.huge }) do
+    local parts = vim.split(name, "/", { plain = true })
+    local built = vim.list_contains(parts, "bin")
+      or vim.list_contains(parts, "obj")
+    if kind == "file" and not built then
       names[#names + 1] = name
-    end
-    table.sort(names)
-    if not vim.deep_equal(names, FIXTURE) then
-      reject(
-        "The project holds other files than the fixture: "
-          .. table.concat(names, ", ")
-      )
     end
   end
 
-  for _, name in ipairs(FIXTURE) do
-    local path = vim.fs.joinpath(project, name)
-    if
-      not uv.fs_stat(path)
-      or read(path) ~= read(vim.fs.joinpath(fixture, name))
-    then
-      reject(
-        ("The project gate rejects %s %s the tape"):format(
-          name,
-          before and "before" or "after"
-        )
+  table.sort(names)
+  return names
+end
+
+---Reject a project that differs from the fixture, build output aside. After the
+---tape, only the edit of the story may differ.
+---@param root string
+---@param tape DotnetCli.DemoTape
+---@param fixture string
+---@param before boolean
+local function check_project(root, tape, fixture, before)
+  local moment = before and "before" or "after"
+  local project = vim.fs.joinpath(root, "home", tape.project)
+  local names = files_below(project)
+  if not vim.deep_equal(names, files_below(fixture)) then
+    reject(
+      ("The project holds other files than the fixture %s the tape: %s"):format(
+        moment,
+        table.concat(names, ", ")
       )
+    )
+  end
+
+  local edit = tape.edit
+  for _, name in ipairs(names) do
+    local expected = read(vim.fs.joinpath(fixture, name))
+    if edit and not before and name == edit.file then
+      expected = expected:gsub(vim.pesc(edit.from), (vim.pesc(edit.to)))
+    end
+    if read(vim.fs.joinpath(project, name)) ~= expected then
+      reject(("The project gate rejects %s %s the tape"):format(name, moment))
     end
   end
 end
 
+---Fill the NuGet cache of the session home from the lock files of a solution.
+---This runs outside the session, which has no network, and on a copy of the
+---project, because the restore writes the path of the project.
+---@param root string
+---@param project string
+---@param solution string
+local function fill_package_cache(root, project, solution)
+  local copy = vim.fs.joinpath(root, "restore")
+  run({ "cp", "--recursive", project, copy })
+  run({ "dotnet", "restore", "--locked-mode", solution }, {
+    cwd = copy,
+    env = {
+      HOME = vim.fs.joinpath(root, "restore-home"),
+      DOTNET_CLI_HOME = vim.fs.joinpath(root, "restore-home"),
+      DOTNET_CLI_TELEMETRY_OPTOUT = "1",
+      NUGET_PACKAGES = vim.fs.joinpath(root, "home", ".nuget", "packages"),
+      NUGET_HTTP_CACHE_PATH = vim.fs.joinpath(root, "restore-http"),
+    },
+  })
+end
+
 ---Create the session home: the two plugins as packages, a one-line init.lua and
----the fixture project. Return the fixture directory of the clone.
+---the fixture project of the tape. Return the fixture directory of the clone.
 ---@param root string
 ---@param sha string
+---@param tape DotnetCli.DemoTape
 ---@return string
-local function prepare(root, sha)
+local function prepare(root, sha, tape)
   local home = vim.fs.joinpath(root, "home")
   local plugins = checkouts(root)
   local clone, comet = plugins["dotnet-cli.nvim"], plugins["comet.nvim"]
@@ -387,22 +452,16 @@ local function prepare(root, sha)
     reject("The comet.nvim checkout is not at " .. revision)
   end
 
-  local fixture = vim.fs.joinpath(clone, "docs", "demo", "fixture", "Demo")
-  if read(vim.fs.joinpath(fixture, "Program.cs")):find(GREETING, 1, true) then
+  local fixtures = vim.fs.joinpath(clone, "docs", "demo", "fixture")
+  local program = read(vim.fs.joinpath(fixtures, "Demo", "Program.cs"))
+  if program:find(GREETING, 1, true) then
     reject(
       "Program.cs holds the whole greeting, so a wait can match the source"
     )
   end
-  local project = vim.fs.joinpath(home, vim.fs.basename(PROJECT))
-  assert(vim.fn.mkdir(project, "p") == 1)
-  for _, name in ipairs(FIXTURE) do
-    assert(
-      uv.fs_copyfile(
-        vim.fs.joinpath(fixture, name),
-        vim.fs.joinpath(project, name)
-      )
-    )
-  end
+  local fixture = vim.fs.joinpath(fixtures, tape.project)
+  local project = vim.fs.joinpath(home, tape.project)
+  run({ "cp", "--recursive", fixture, project })
 
   local tools = session(root, { "bash", "-c", "command -v nvim dotnet" }, false)
   local paths = vim.split(tools, "\n", { trimempty = true })
@@ -425,25 +484,36 @@ local function prepare(root, sha)
 
   -- The first dotnet command of a home prints the first-use banner.
   session(root, { "dotnet", "help" })
+  if tape.solution then
+    fill_package_cache(root, project, tape.solution)
+    local solution = HOME .. "/" .. tape.project .. "/" .. tape.solution
+    session(root, { "dotnet", "restore", "--locked-mode", solution })
+  end
+
   return fixture
 end
 
----Run the tape in VHS. Return its GIF, reduced to its published form.
+---Run one tape in VHS. Return its GIF, reduced to its published form.
 ---@param root string
+---@param tape DotnetCli.DemoTape
 ---@param fontconfig string
 ---@return string gif
-local function render(root, fontconfig)
-  local frames = vim.fs.joinpath(root, "demo.vhs.gif")
-  local gif = vim.fs.joinpath(root, GIF.name)
-  local path = vim.fs.joinpath(root, "demo.tape")
+local function render(root, tape, fontconfig)
+  local file = tape.name .. ".tape"
+  local frames = vim.fs.joinpath(root, tape.name .. ".vhs.gif")
+  local gif = vim.fs.joinpath(root, tape.name .. ".gif")
+  local path = vim.fs.joinpath(root, file)
   write(
     path,
-    ('Output "%s"\n%s'):format(frames, read(vim.fs.joinpath(DEMO, "demo.tape")))
+    ('Output "%s"\n%s'):format(frames, read(vim.fs.joinpath(DEMO, file)))
   )
   local command = table.concat(
     vim.tbl_map(
       vim.fn.shellescape,
-      session_argv(root, { "bash", "-c", "cd " .. PROJECT .. " && exec bash" })
+      session_argv(
+        root,
+        { "bash", "-c", "cd ~/" .. tape.project .. " && exec bash" }
+      )
     ),
     " "
   )
@@ -515,7 +585,8 @@ end
 
 ---Accept only the expected commands, each with status 0.
 ---@param status string
-local function check_statuses(status)
+---@param expected string[]
+local function check_statuses(status, expected)
   local ran = {}
   for line in vim.gsplit(status, "\n", { trimempty = true }) do
     local code, command = line:match("^(%d+)\t(.*)$")
@@ -529,24 +600,50 @@ local function check_statuses(status)
     end
   end
 
-  if not vim.deep_equal(ran, COMMANDS) then
+  if not vim.deep_equal(ran, expected) then
     reject(
       "The recorded commands differ from the tape: " .. table.concat(ran, "; ")
     )
   end
 end
 
----Reject a story that did not happen: no assembly, no saved selection, or no
----greeting from the assembly in the shell.
----@param root string
+---Reject a transcript that lacks one of the lines, or holds them in another
+---order.
 ---@param text string the cleaned transcript
-local function check_story(root, text)
+---@param lines string[]
+local function require_in_order(text, lines)
+  local from = 1
+  for _, line in ipairs(lines) do
+    local _, finish = text:find(line, from, true)
+    if not finish then
+      reject("The transcript lacks in order: " .. line)
+    end
+    from = finish + 1
+  end
+end
+
+---The gate of each story, by tape. It rejects a story that did not happen.
+---`text` is the cleaned transcript.
+---@type table<string, fun(root: string, text: string)>
+local STORIES = {}
+
+---The program got the typed name. One test failed with its location, and both
+---tests passed after the edit.
+function STORIES.tests(_, text)
+  require_in_order(text, {
+    "Your name: ",
+    "Hello, Ada!",
+    "Failed!  - Failed:     1, Passed:     1",
+    "Source locations added to quickfix",
+    "Passed!  - Failed:     0, Passed:     2",
+  })
+end
+
+---The assembly and the saved selection exist, and the shell shows the greeting
+---of the assembly.
+function STORIES.demo(root, text)
   local home = vim.fs.joinpath(root, "home")
-  local dll = vim.fs.joinpath(
-    home,
-    vim.fs.basename(PROJECT),
-    "bin/Debug/net10.0/Demo.dll"
-  )
+  local dll = vim.fs.joinpath(home, "Demo", "bin/Debug/net10.0/Demo.dll")
   if not uv.fs_stat(dll) then
     reject("The story gate finds no Demo.dll")
   end
@@ -567,7 +664,7 @@ local function check_story(root, text)
   if
     not ok
     or record.version ~= 1
-    or record.root ~= PROJECT
+    or record.root ~= HOME .. "/Demo"
     or selection.project ~= "Demo.csproj"
     or selection.configuration ~= "Debug"
   then
@@ -591,10 +688,11 @@ local function check_story(root, text)
   end
 end
 
----Reject the GIF outside its budget. Return its summary.
+---Reject a GIF outside its budget. Return its summary.
 ---@param path string
+---@param tape DotnetCli.DemoTape
 ---@return string
-local function check_budget(path)
+local function check_budget(path, tape)
   local entries = "stream=width,height:format=duration,size"
   local probe = run({
     "ffprobe",
@@ -611,38 +709,40 @@ local function check_budget(path)
   local bytes = assert(uv.fs_stat(path)).size
   local seconds = tonumber(data.format.duration)
   local summary = ("%s: %dx%d, %d bytes, %.1f s"):format(
-    GIF.name,
+    vim.fs.basename(path),
     width,
     height,
     bytes,
     seconds
   )
-  if width ~= GIF.width or height ~= GIF.height then
-    reject(("%s; expected %dx%d"):format(summary, GIF.width, GIF.height))
+  if width ~= WIDTH or height ~= HEIGHT then
+    reject(("%s; expected %dx%d"):format(summary, WIDTH, HEIGHT))
   end
 
-  if bytes > GIF.bytes or seconds > GIF.seconds then
+  if bytes > BYTES or seconds > tape.seconds then
     reject(summary .. "; over its budget")
   end
 
   return summary
 end
 
----Record the tape and run the gates. Return the GIF to publish.
+---Record one tape in its own session and run the gates. Return the GIF to
+---publish.
 ---@param root string
 ---@param sha string
+---@param tape DotnetCli.DemoTape
 ---@return string
-local function record(root, sha)
+local function record(root, sha, tape)
   local fontconfig = pin_font(root)
-  local fixture = prepare(root, sha)
+  local fixture = prepare(root, sha, tape)
   require_clean_trees(root, "before the tape")
-  check_project(root, fixture, true)
-  local gif = render(root, fontconfig)
+  check_project(root, tape, fixture, true)
+  local gif = render(root, tape, fontconfig)
   require_clean_trees(root, "after the tape")
-  check_project(root, fixture, false)
-  check_statuses(read(vim.fs.joinpath(root, "status")))
+  check_project(root, tape, fixture, false)
+  check_statuses(read(vim.fs.joinpath(root, "status")), tape.commands)
   local text = clean(read(vim.fs.joinpath(root, "transcript")))
-  check_story(root, text)
+  STORIES[tape.name](root, text)
   -- Each redraw of the MSBuild terminal logger ends in a time such as (0.1s).
   local progress = text:match("%(%d+%.%ds%)")
   if progress then
@@ -654,7 +754,7 @@ local function record(root, sha)
     reject("A maintainer identifier reached the transcript")
   end
 
-  print(check_budget(gif))
+  print(check_budget(gif, tape))
   return gif
 end
 
@@ -662,13 +762,29 @@ end
 local function usage(message)
   io.stderr:write(
     message,
-    "\nusage: nvim -l docs/demo/record.lua [--out DIR] [--rehearse]\n"
+    "\nusage: nvim -l docs/demo/record.lua [--out DIR] [--rehearse [--tape NAME]]\n"
   )
   os.exit(2)
 end
 
+---Copy the files of each tape, without its session home, to `out`/<tape>.
+---@param root string
+---@param out string
+local function copy_out(root, out)
+  for tape in vim.fs.dir(root) do
+    local from, to = vim.fs.joinpath(root, tape), vim.fs.joinpath(out, tape)
+    assert(vim.fn.mkdir(to, "p") == 1)
+    for name, kind in vim.fs.dir(from) do
+      if kind == "file" then
+        local target = vim.fs.joinpath(to, name)
+        assert(uv.fs_copyfile(vim.fs.joinpath(from, name), target))
+      end
+    end
+  end
+end
+
 local function main()
-  local out, rehearse = nil, false
+  local out, only, rehearse = nil, nil, false
   local index = 1
   while arg[index] do
     if
@@ -679,6 +795,9 @@ local function main()
       return enter(arg[index + 1], vim.list_slice(arg, index + 3))
     elseif arg[index] == "--out" and arg[index + 1] then
       out = vim.fs.normalize(vim.fn.fnamemodify(arg[index + 1], ":p"))
+      index = index + 1
+    elseif arg[index] == "--tape" and arg[index + 1] then
+      only = arg[index + 1]
       index = index + 1
     elseif arg[index] == "--rehearse" then
       rehearse = true
@@ -693,10 +812,18 @@ local function main()
     usage("--rehearse needs --out")
   end
 
+  local tapes = vim.tbl_filter(function(tape)
+    return not only or tape.name == only
+  end, TAPES)
+  if #tapes == 0 or (only and not rehearse) then
+    usage("--tape needs --rehearse and the name of a tape")
+  end
+
   local tools = {
     "git",
     "nix",
     "unshare",
+    "ip",
     "script",
     "bash",
     "fc-match",
@@ -718,21 +845,35 @@ local function main()
       reject("The home must be under /home")
     end
 
-    local copy = vim.fs.joinpath(root, "record.lua")
-    assert(uv.fs_copyfile(vim.fs.joinpath(DEMO, "record.lua"), copy))
-    check_tape()
+    vim.iter(tapes):each(check_tape)
     local sha = source_commit(rehearse)
-    local gif = record(root, sha)
+    local gifs = {}
+    for _, tape in ipairs(tapes) do
+      local work = vim.fs.joinpath(root, tape.name)
+      assert(uv.fs_mkdir(work, 448))
+      assert(
+        uv.fs_copyfile(
+          vim.fs.joinpath(DEMO, "record.lua"),
+          vim.fs.joinpath(work, "record.lua")
+        )
+      )
+      gifs[#gifs + 1] = record(work, sha, tape)
+    end
+
     if not rehearse then
+      local names = vim.tbl_map(vim.fs.basename, gifs)
       -- Each other picture in docs/images goes away with the rest.
       for name, kind in vim.fs.dir(IMAGES) do
         local stale = kind == "file"
           and (name:match("%.gif$") or name:match("%.png$")) ~= nil
-        if stale and name ~= GIF.name then
+        if stale and not vim.list_contains(names, name) then
           assert(os.remove(vim.fs.joinpath(IMAGES, name)))
         end
       end
-      assert(uv.fs_copyfile(gif, vim.fs.joinpath(IMAGES, GIF.name)))
+      for _, gif in ipairs(gifs) do
+        local target = vim.fs.joinpath(IMAGES, vim.fs.basename(gif))
+        assert(uv.fs_copyfile(gif, target))
+      end
     end
 
     return rehearse and ("Rehearsed commit %s; nothing published"):format(sha)
@@ -744,17 +885,7 @@ local function main()
       or debug.traceback(failure)
   end)
   if out then
-    assert(vim.fn.mkdir(out, "p") == 1)
-    for name, kind in vim.fs.dir(root) do
-      if kind == "file" then
-        assert(
-          uv.fs_copyfile(
-            vim.fs.joinpath(root, name),
-            vim.fs.joinpath(out, name)
-          )
-        )
-      end
-    end
+    copy_out(root, out)
   end
 
   vim.fn.delete(root, "rf")
