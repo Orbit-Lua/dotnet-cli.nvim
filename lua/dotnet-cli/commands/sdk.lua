@@ -13,7 +13,6 @@ M.spec_list_sdks = {
   action = function(ctx)
     ctx:clear()
     ctx:append("$ dotnet --list-sdks")
-    ctx:append("")
     local lines, ok = job.run_sync({ "dotnet", "--list-sdks" })
     if not ok then
       ctx:append("Command failed.")
@@ -32,7 +31,6 @@ M.spec_list_runtimes = {
   action = function(ctx)
     ctx:clear()
     ctx:append("$ dotnet --list-runtimes")
-    ctx:append("")
     local lines, ok = job.run_sync({ "dotnet", "--list-runtimes" })
     if not ok then
       ctx:append("Command failed.")
@@ -62,7 +60,6 @@ local function create_global_json(c, version)
   local cmd = "dotnet new globaljson --sdk-version " .. version
   c:clear()
   c:append("$ " .. cmd)
-  c:append("")
   local out = vim.fn.system(cmd)
   if vim.v.shell_error == 0 then
     c:append("✓  Created global.json  (SDK " .. version .. ")")
@@ -82,7 +79,6 @@ M.spec_global_json = {
     local existing = sdk.global_json_version()
     if existing then
       ctx:append("Current SDK version: " .. existing)
-      ctx:append("")
     end
 
     local sdk_lines, ok = job.run_sync({ "dotnet", "--list-sdks" })

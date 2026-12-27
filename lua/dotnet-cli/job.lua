@@ -89,13 +89,28 @@ M.start = function(spec, ctx)
   return id
 end
 
+---Separate the next line from the output with one empty line. Some commands,
+---such as `dotnet new`, already end with one.
+---@param ctx? CometCtx
+local function separate(ctx)
+  local buffer = ctx and ctx.target_buf
+  if not buffer or not vim.api.nvim_buf_is_valid(buffer) then
+    return
+  end
+
+  local last = vim.api.nvim_buf_get_lines(buffer, -2, -1, false)[1]
+  if last ~= "" then
+    emit(ctx, "append", "")
+  end
+end
+
 ---Report a finished run in its Comet context, then call the callbacks.
 ---@param opts JobOpts
 ---@param on_complete? fun(ctx: CometCtx)
 ---@return fun(code: integer, event: string, job_ctx?: CometCtx, id: integer)
 local function exit_reporter(opts, on_complete)
   return function(code, event, job_ctx, id)
-    emit(job_ctx, "append", "")
+    separate(job_ctx)
     if code == 0 then
       emit(job_ctx, "append", "✓  Completed successfully")
       if on_complete then
@@ -140,7 +155,6 @@ M.run = function(cmd, ctx, on_complete, opts)
 
   if opts.echo ~= false then
     emit(ctx, "append", "$ " .. table.concat(cmd, " "))
-    emit(ctx, "append", "")
   end
 
   local id = M.start({

@@ -7,10 +7,10 @@ local job = require("dotnet-cli.job")
 ---@field received string[][] chunks that the stdout callback received
 ---@field lines fun(): string[] lines of the output panel
 
----Start a job with a stubbed process that writes to a real output panel.
----@param interactive boolean
----@return JobRun
-local function start(interactive)
+---Open the manager with an empty output panel.
+---@param session string
+---@return CometCtx
+local function open_panel(session)
   local context
   comet.open({
     {
@@ -19,10 +19,17 @@ local function start(interactive)
         context = ctx
       end,
     },
-  }, { session_id = "job-spec", insert_mode = false })
+  }, { session_id = session, insert_mode = false })
   require("comet.action").run_selected()
   context:clear()
+  return context
+end
 
+---Start a job with a stubbed process that writes to a real output panel.
+---@param interactive boolean
+---@return JobRun
+local function start(interactive)
+  local context = open_panel("job-spec")
   local jobstart, options = vim.fn.jobstart, nil
   vim.fn.jobstart = function(_, opts)
     options = opts
@@ -105,6 +112,27 @@ describe("job output", function()
       assert.are.same(case[2], run.lines())
     end)
   end
+
+  it("separates the result from the output with one empty line", function()
+    for i, output in ipairs({ { "text", "" }, { "text", "", "" } }) do
+      local context = open_panel("job-spec-" .. i)
+      local jobstart, options = vim.fn.jobstart, nil
+      vim.fn.jobstart = function(_, opts)
+        options = opts
+        return 7
+      end
+      local ok, err = pcall(job.run, { "dotnet", "build" }, context)
+      vim.fn.jobstart = jobstart
+      assert(ok, err)
+      options.on_stdout(7, output, "stdout")
+      options.on_exit(7, 0, "exit")
+      assert.are.same(
+        { "$ dotnet build", "text", "", "✓  Completed successfully" },
+        vim.api.nvim_buf_get_lines(context.target_buf, 0, -1, false)
+      )
+      require("comet.ui.window").close()
+    end
+  end)
 
   it("does not continue a stdout line with stderr", function()
     local run = start(false)

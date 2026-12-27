@@ -55,7 +55,6 @@ M.spec = {
     local list_cmd = (major and major >= 7) and "dotnet new list"
       or "dotnet new --list"
     ctx:append("$ " .. list_cmd)
-    ctx:append("")
 
     local raw, ok = job.run_sync(list_cmd)
     if not ok then
