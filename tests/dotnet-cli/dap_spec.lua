@@ -53,11 +53,11 @@ describe(".NET DAP integration", function()
       }
     end
     workspace.set({ profile = "Development", tfm = "net10.0" })
-    local config = assert(dotnet_dap.config())
-    assert.are.equal(vim.fs.joinpath(temp, "bin", "App.dll"), config.program)
-    assert.are.same({ "--port", "1234", "C:\\tmp\\input.txt" }, config.args)
-    assert.are.equal("Development", config.env.ASPNETCORE_ENVIRONMENT)
-    assert.are.equal("https://localhost:1234", config.env.ASPNETCORE_URLS)
+    local launched = assert(dotnet_dap.config())
+    assert.are.equal(vim.fs.joinpath(temp, "bin", "App.dll"), launched.program)
+    assert.are.same({ "--port", "1234", "C:\\tmp\\input.txt" }, launched.args)
+    assert.are.equal("Development", launched.env.ASPNETCORE_ENVIRONMENT)
+    assert.are.equal("https://localhost:1234", launched.env.ASPNETCORE_URLS)
     assert.are.same(
       {
         "dotnet",
@@ -118,7 +118,7 @@ describe(".NET DAP integration", function()
       end
       local function launched_adapter()
         local adapter
-        local launch = {
+        local request = {
           request = "launch",
           dotnet_project = vim.fs.joinpath(temp, "App.csproj"),
           dotnet_root = temp,
@@ -126,8 +126,8 @@ describe(".NET DAP integration", function()
         dap.adapters.coreclr(function(value)
           adapter = value
           -- nvim-dap creates the session inside the callback.
-          dap.listeners.on_session["dotnet-cli"](nil, { config = launch })
-        end, launch)
+          dap.listeners.on_session["dotnet-cli"](nil, { config = request })
+        end, request)
         assert.is_true(vim.wait(1000, function()
           return adapter ~= nil
         end))

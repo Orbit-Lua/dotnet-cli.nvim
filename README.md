@@ -2,7 +2,7 @@
 
 Build, run, test and debug SDK-style .NET projects from a Neovim manager.
 
-[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Validate](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/dotnet-cli.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Neovim](https://img.shields.io/badge/Neovim-0.11%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 ![The manager selects the startup project, builds it and runs it; the shell then runs the built assembly](docs/images/demo.gif)
 
@@ -14,7 +14,7 @@ Legacy .NET Framework projects, Visual Studio designers, cloud deployment and re
 
 Requirements:
 
-- Neovim 0.12 or later.
+- Neovim 0.11 or later. CI tests Neovim 0.11, 0.12 and 0.13 on Linux, and Neovim 0.13 on Windows.
 - A [.NET SDK](https://dotnet.microsoft.com/download) as `dotnet` on `PATH`.
 - [comet.nvim](https://github.com/Orbit-Lua/comet.nvim) for `:DotnetManager`, at commit `3c713eb` or later. The manager needs its `output_rules` option.
 - Optional: [nvim-dap](https://github.com/mfussenegger/nvim-dap) and [netcoredbg](https://github.com/Samsung/netcoredbg) 3.2.0-1092 or later, for `:DotnetDebug` and `:DotnetAttach`.

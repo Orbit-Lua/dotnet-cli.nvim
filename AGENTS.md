@@ -134,7 +134,8 @@ This plugin runs local SDK-style .NET workflows in Neovim. Keep .NET behavior he
 - Run the release in a separate workflow on `push` of tags that match `[0-9]+.[0-9]+.[0-9]+`. GitHub tag filters are globs, such as `[0-9]+.[0-9]+.[0-9]+` and `[0-9]+.[0-9]+.[0-9]+-*`.
 - Check out release jobs with `fetch-depth: 0`, so that the ancestry check sees the default branch.
 - Keep release secrets in an environment that allows only the release tags. Protect the tags with a tag ruleset.
-- CI runs on Linux only. Run `just all`, `just test-integration` and `just test-debug` on Windows before each push.
+- CI runs all checks on Linux, and only `just all` on Windows. Its Linux matrix holds the minimum Neovim version of `README.md`.
+- Run `just test-integration` and `just test-debug` on Windows before each push.
 - Pin each CI test plugin to a full commit SHA in `validate.yml`.
 
 ## Docs

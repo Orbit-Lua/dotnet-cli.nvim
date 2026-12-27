@@ -14,22 +14,40 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NEOVIM_VERSION: v0.12.5
   STYLUA_VERSION: 2.4.0
   NETCOREDBG_VERSION: 3.2.0-1092
   # Test dependencies are pinned to full commit SHAs. telemetry.lua is pinned
-  # to its 0.1.1 release. The demo recorder reads COMET_REVISION.
+  # to its 0.2.0 release. The demo recorder reads COMET_REVISION.
   PLENARY_REVISION: 74b06c6c75e4eeb3108ec01852001636d85a932b
-  COMET_REVISION: c2298183ef02c2c84af13cb5a33d708dc16fef0a
-  NVIM_DAP_REVISION: 8aba1e3805438ee6f74207e0b7385ef951bb9945
-  TELEMETRY_REVISION: d6fdcf1d0ceb578c7ffc92099c46df9747bf41d1
+  COMET_REVISION: 3c713eb9b833b2887facadf08832addf3b0893b5
+  # orbit.nvim locks the same nvim-dap commit.
+  NVIM_DAP_REVISION: e03a0f2b786ccbf3398ed445d9700df8ed1e7627
+  TELEMETRY_REVISION: 17a6f10bd4e8cad19640371eea78d9cd9643ae9f
 
 jobs:
-  # Windows runs the same recipes locally before each push.
+  # Windows runs test-integration and test-debug locally before each push.
   validate:
-    name: Validate plugin on ubuntu-latest
-    runs-on: ubuntu-latest
+    name: Validate plugin on ${{ matrix.system }} with Neovim ${{ matrix.neovim }}
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # v0.11.5 belongs to the minimum version in README.md.
+        include:
+          - system: ubuntu-latest
+            neovim: v0.11.5
+          - system: ubuntu-latest
+            neovim: v0.12.5
+          - system: ubuntu-latest
+            neovim: v0.13.0
+          - system: windows-latest
+            neovim: v0.13.0
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEOVIM_VERSION: ${{ matrix.neovim }}
 
     steps:
       - name: Check out repository
@@ -37,7 +55,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Neovim
+      - name: Install Neovim on Linux
+        if: runner.os == 'Linux'
         run: |
           name=nvim-linux-x86_64
           curl -fsSL -o "$RUNNER_TEMP/$name.tar.gz" \
@@ -48,7 +67,8 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v4
 
-      - name: Install StyLua
+      - name: Install StyLua on Linux
+        if: runner.os == 'Linux'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/stylua.zip" \
             "https://github.com/JohnnyMorganz/StyLua/releases/download/v$STYLUA_VERSION/stylua-linux-x86_64.zip"
@@ -57,11 +77,30 @@ jobs:
           chmod +x "$RUNNER_TEMP/stylua/stylua"
           echo "$RUNNER_TEMP/stylua" >> "$GITHUB_PATH"
 
-      - name: Install Luacheck
+      - name: Install Luacheck on Linux
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y luarocks
           sudo luarocks install luacheck 1.2.0-1
+
+      - name: Install Windows validation tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'validation'
+          New-Item -ItemType Directory -Path $tools | Out-Null
+          function Get-Tool($Url, $Name, $Checksum) {
+            $file = Join-Path $tools $Name
+            Invoke-WebRequest $Url -OutFile $file
+            if ($Checksum -and (Get-FileHash -LiteralPath $file).Hash -ne $Checksum) { throw "Checksum mismatch: $Name" }
+            if ($Name.EndsWith('.zip')) { Expand-Archive -LiteralPath $file -DestinationPath $tools -Force }
+          }
+          Get-Tool "https://github.com/neovim/neovim/releases/download/$env:NEOVIM_VERSION/nvim-win64.zip" 'nvim.zip'
+          Get-Tool "https://github.com/JohnnyMorganz/StyLua/releases/download/v$env:STYLUA_VERSION/stylua-windows-x86_64.zip" 'stylua.zip' '3803853280cb524560c6ce0d4140f6d9f02e03f55e1ce50bb4f5e51e07565794'
+          Get-Tool 'https://github.com/lunarmodules/luacheck/releases/download/v1.2.0/luacheck.exe' 'luacheck.exe' '0f1c69c4d09f1ebb4d8df14c215e4553e2e639bd4cb7bf3c639b0daa6198317b'
+          $tools | Out-File -FilePath $env:GITHUB_PATH -Append
+          Join-Path $tools 'nvim-win64/bin' | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Install .NET SDK
         uses: actions/setup-dotnet@v6
@@ -69,6 +108,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Install netcoredbg
+        if: runner.os == 'Linux'
         run: |
           archive="$RUNNER_TEMP/netcoredbg.tar.gz"
           curl -fsSL -o "$archive" \
@@ -95,7 +135,9 @@ jobs:
         run: just all
 
       - name: Run process, completion and persistence specs
+        if: runner.os == 'Linux'
         run: just test-integration
 
       - name: Debug a .NET fixture with netcoredbg
+        if: runner.os == 'Linux'
         run: just test-debug

@@ -1,3 +1,9 @@
+local PROJECT = {
+  '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>',
+  "<TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>",
+  "</PropertyGroup></Project>",
+}
+
 describe("fresh editor workspace persistence", function()
   it(
     "restores isolated roots and refuses to replace a deleted saved application",
@@ -8,9 +14,7 @@ describe("fresh editor workspace persistence", function()
       for _, path in ipairs({ a, b }) do
         vim.fn.mkdir(path, "p")
         vim.fn.writefile({}, path .. "/App.sln")
-        vim.fn.writefile({
-          '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>',
-        }, path .. "/App.csproj")
+        vim.fn.writefile(PROJECT, path .. "/App.csproj")
       end
       local function child(path, mode, extra)
         local result = vim
@@ -50,9 +54,7 @@ describe("fresh editor workspace persistence", function()
       assert.equals(b .. "/App.csproj", second.project)
       assert.equals("Debug", second.configuration)
       assert.equals(0, vim.fn.delete(a .. "/App.csproj"))
-      vim.fn.writefile({
-        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>',
-      }, a .. "/Replacement.csproj")
+      vim.fn.writefile(PROJECT, a .. "/Replacement.csproj")
       local stopped =
         child(a, "debug", vim.g.dotnet_test_plugins .. "/nvim-dap")
       assert.equals(0, stopped.started)

@@ -1,6 +1,5 @@
 local workspace = require("dotnet-cli.workspace")
 local msbuild = require("dotnet-cli.msbuild")
-local startup = require("dotnet-cli.startup")
 
 describe("startup project resolution", function()
   local root, saved, metadata, launches, messages, pending
