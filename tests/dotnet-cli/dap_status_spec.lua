@@ -133,7 +133,8 @@ describe("debug launch status", function()
     vim.notify = function(message, _, opts)
       calls[#calls + 1] = { message = message, opts = opts }
       next_id = next_id + 1
-      shown[opts.id or next_id] = { message = message, sticky = opts.timeout == false }
+      shown[opts.id or next_id] =
+        { message = message, sticky = opts.timeout == false }
       return { id = next_id }
     end
     assert.is_true(require("dotnet-cli.dap").launch())
@@ -141,26 +142,33 @@ describe("debug launch status", function()
     finish_session(0)
     local key = calls[1].opts.id
     assert.is_string(key)
-    assert.same({ [key] = { message = "App exited with code 0", sticky = false } }, shown)
+    assert.same(
+      { [key] = { message = "App exited with code 0", sticky = false } },
+      shown
+    )
   end)
 
-  it("carries the resolve phase of the registered launch configuration", function()
-    local resolved
-    local thread = coroutine.create(function()
-      resolved = dap.listeners.on_config["dotnet-cli"](dap.configurations.cs[1])
-    end)
-    assert(coroutine.resume(thread))
-    assert.is_true(vim.wait(1000, function()
-      return resolved ~= nil
-    end))
-    dap.run(resolved)
-    wait_calls(3)
-    finish_session(3)
-    assert.equals(5, #calls)
-    assert.equals("App exited with code 3", calls[5].message)
-    assert.equals(vim.log.levels.WARN, calls[5].level)
-    assert.same({ handle = 4 }, calls[5].opts.replace)
-  end)
+  it(
+    "carries the resolve phase of the registered launch configuration",
+    function()
+      local resolved
+      local thread = coroutine.create(function()
+        resolved =
+          dap.listeners.on_config["dotnet-cli"](dap.configurations.cs[1])
+      end)
+      assert(coroutine.resume(thread))
+      assert.is_true(vim.wait(1000, function()
+        return resolved ~= nil
+      end))
+      dap.run(resolved)
+      wait_calls(3)
+      finish_session(3)
+      assert.equals(5, #calls)
+      assert.equals("App exited with code 3", calls[5].message)
+      assert.equals(vim.log.levels.WARN, calls[5].level)
+      assert.same({ handle = 4 }, calls[5].opts.replace)
+    end
+  )
 
   it("ends on a failed resolve", function()
     startup.resolve = function(callback)
@@ -180,12 +188,13 @@ describe("debug launch status", function()
   it("ends on a failed build with the compiler errors", function()
     local error_line =
       "C:\\src\\App\\Program.cs(3,5): error CS1002: ; expected [C:\\src\\App\\App.csproj]"
-    build_code, build_output = 1, {
-      error_line,
-      error_line,
-      "C:\\src\\App\\Program.cs(9,1): error CS0103: The name 'x' does not exist [C:\\src\\App\\App.csproj]",
-      "C:\\src\\App\\Program.cs(2,1): warning CS0168: unused [C:\\src\\App\\App.csproj]",
-    }
+    build_code, build_output =
+      1, {
+        error_line,
+        error_line,
+        "C:\\src\\App\\Program.cs(9,1): error CS0103: The name 'x' does not exist [C:\\src\\App\\App.csproj]",
+        "C:\\src\\App\\Program.cs(2,1): warning CS0168: unused [C:\\src\\App\\App.csproj]",
+      }
     assert.is_true(require("dotnet-cli.dap").launch())
     wait_calls(3)
     local last = calls[3]
@@ -203,7 +212,8 @@ describe("debug launch status", function()
   end)
 
   it("ends on the last output lines when no compiler error parses", function()
-    build_code, build_output = 1, { "MSBUILD : error MSB1009: Project file does not exist." }
+    build_code, build_output =
+      1, { "MSBUILD : error MSB1009: Project file does not exist." }
     assert.is_true(require("dotnet-cli.dap").launch())
     wait_calls(3)
     assert.equals(
@@ -224,24 +234,30 @@ describe("debug launch status", function()
   it("ends when the launch request fails", function()
     assert.is_true(require("dotnet-cli.dap").launch())
     wait_calls(3)
-    dap.listeners.after.launch["dotnet-cli"](dap.session, { message = "no program" })
+    dap.listeners.after.launch["dotnet-cli"](
+      dap.session,
+      { message = "no program" }
+    )
     dap.listeners.after.event_terminated["dotnet-cli"](dap.session, {})
     assert.equals(4, #calls)
     assert.equals("Debugger launch failed: no program", calls[4].message)
     assert.equals(vim.log.levels.ERROR, calls[4].level)
   end)
 
-  it("shows each phase as its own message when the notifier returns nothing", function()
-    returns_handle = false
-    assert.is_true(require("dotnet-cli.dap").launch())
-    wait_calls(3)
-    finish_session(0)
-    assert.equals(5, #calls)
-    for _, call in ipairs(calls) do
-      assert.equals("Dotnet", call.opts.title)
-      assert.is_nil(call.opts.replace)
+  it(
+    "shows each phase as its own message when the notifier returns nothing",
+    function()
+      returns_handle = false
+      assert.is_true(require("dotnet-cli.dap").launch())
+      wait_calls(3)
+      finish_session(0)
+      assert.equals(5, #calls)
+      for _, call in ipairs(calls) do
+        assert.equals("Dotnet", call.opts.title)
+        assert.is_nil(call.opts.replace)
+      end
     end
-  end)
+  )
 
   it("keeps the console restore in the session listener", function()
     local restored = 0

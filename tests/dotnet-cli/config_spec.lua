@@ -50,10 +50,19 @@ describe("config", function()
   it("rejects unknown keys and wrong types by their option path", function()
     config.setup({ default_build_config = "Release" })
     local cases = {
-      { { dap = { integrated_consol = false } }, "dap.integrated_consol: unknown option" },
+      {
+        { dap = { integrated_consol = false } },
+        "dap.integrated_consol: unknown option",
+      },
       { { roslyn = true }, "roslyn: unknown option" },
-      { { nuget = { allow_insecure_connections = "yes" } }, "nuget.allow_insecure_connections: expected boolean, got string" },
-      { { build_configurations = { "Debug", 1 } }, "build_configurations: expected string[], got table" },
+      {
+        { nuget = { allow_insecure_connections = "yes" } },
+        "nuget.allow_insecure_connections: expected boolean, got string",
+      },
+      {
+        { build_configurations = { "Debug", 1 } },
+        "build_configurations: expected string[], got table",
+      },
       { { dap = true }, "dap: expected table, got boolean" },
       { "Debug", "dotnet-cli options: expected table, got string" },
     }

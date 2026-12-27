@@ -43,11 +43,9 @@ local ok, err = pcall(function()
   })
   vim.env.MASON = vim.env.MASON
     or vim.fs.dirname(vim.g.dotnet_test_plugins) .. "/mason"
-  assert(
-    require("dotnet-cli").setup_dap({
-      adapter_path = vim.env.DOTNET_TEST_ADAPTER,
-    })
-  )
+  assert(require("dotnet-cli").setup_dap({
+    adapter_path = vim.env.DOTNET_TEST_ADAPTER,
+  }))
   local messages, progress = {}, {}
   vim.notify = function(message, level, opts)
     if opts and opts.title == "Dotnet" then

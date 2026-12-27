@@ -78,12 +78,9 @@ describe("Run action output", function()
     root = vim.fs.normalize(vim.g.dotnet_test_root .. "/RunOutput")
     vim.fn.mkdir(root, "p")
     vim.fn.writefile(vim.split(PROJECT, "\n"), root .. "/RunOutput.csproj")
-    vim.fn.writefile(
-      {
-        'System.Console.WriteLine("run " + "output " + args.Length);',
-      },
-      root .. "/Program.cs"
-    )
+    vim.fn.writefile({
+      'System.Console.WriteLine("run " + "output " + args.Length);',
+    }, root .. "/Program.cs")
     vim.fn.chdir(root)
     workspace.reset()
     workspace.select_project(root .. "/RunOutput.csproj", { root = root })
