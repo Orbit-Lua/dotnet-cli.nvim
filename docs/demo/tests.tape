@@ -49,8 +49,6 @@ Wait+Screen /Your name:/
 Sleep 1s
 
 # Beat 3: the output panel sends a line to the program.
-Ctrl+L
-Sleep 300ms
 Type "i"
 Wait+Screen /stdin>/
 Sleep 400ms
