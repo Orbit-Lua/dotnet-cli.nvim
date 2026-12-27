@@ -147,7 +147,7 @@ local function select_profile(child)
     workspace.set({ profile = name })
     c:clear()
     c:append("Launch profile: " .. name)
-  end, " ")
+  end, "󰑣 ")
 end
 
 local handlers = {
@@ -169,7 +169,7 @@ M.spec = {
       { name = "Solution", _raw = "solution", icon = "󰨞 " },
       { name = "Configuration", _raw = "configuration", icon = "󰒓 " },
       { name = "Target Framework", _raw = "framework", icon = "󰅩 " },
-      { name = "Launch Profile", _raw = "profile", icon = " " },
+      { name = "Launch Profile", _raw = "profile", icon = "󰑣 " },
     }, {
       title = "Workspace Action",
       on_select = function(item, child)
