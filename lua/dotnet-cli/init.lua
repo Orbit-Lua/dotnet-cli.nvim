@@ -5,6 +5,17 @@ local M = {}
 
 M.title = "Dotnet"
 
+-- Result lines of MSBuild, NuGet and the test runners. Comet colors only
+-- generic texts, such as `error` and `warning`.
+---@type CometOutputRule[]
+local OUTPUT_RULES = {
+  { pattern = "Build succeeded", highlight = "DiagnosticOk" },
+  { pattern = "Build FAILED", highlight = "DiagnosticError" },
+  { pattern = [[Restored\s]], highlight = "DiagnosticOk" },
+  { pattern = "Passed!", highlight = "DiagnosticOk" },
+  { pattern = "Failed!", highlight = "DiagnosticError" },
+}
+
 ---Open the Dotnet Manager UI.
 M.open = function()
   local workspace = require("dotnet-cli.workspace")
@@ -14,6 +25,7 @@ M.open = function()
     session_id = "dotnet_manager:" .. workspace.current().root,
     root_title = "Dotnet Manager",
     default_icon = "󰈚 ",
+    output_rules = OUTPUT_RULES,
   })
 end
 
