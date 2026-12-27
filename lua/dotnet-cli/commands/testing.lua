@@ -71,7 +71,6 @@ end
 ---@field tfm? string
 ---@field filter? string FullyQualifiedName fragment for `selected`
 ---@field results_dir? string
----@field trx_filename? string
 ---@field capabilities? DotnetCliTestCapabilities
 
 ---@class DotnetCliTestCapabilities
@@ -145,8 +144,8 @@ local function result_arguments(cmd, mtp_args, runner, mode, opts)
     return
   end
   if runner == "vstest" then
-    local filename = opts.trx_filename or "dotnet-cli.trx"
-    vim.list_extend(cmd, { "--logger", "trx;LogFileName=" .. filename })
+    -- A file name would let each target framework overwrite the last report.
+    vim.list_extend(cmd, { "--logger", "trx;LogFilePrefix=results" })
   elseif runner == "mtp" and opts.capabilities and opts.capabilities.trx then
     mtp_args[#mtp_args + 1] = "--report-trx"
   end
@@ -288,10 +287,17 @@ M._reset_capabilities = function()
   capability_cache = {}
 end
 
+---Return a name part that sorts by time and is unique within one microsecond.
+---@return string
+local function timestamp()
+  local seconds, microseconds = vim.uv.gettimeofday()
+  return ("%sZ-%06d"):format(os.date("!%Y%m%dT%H%M%S", seconds), microseconds)
+end
+
 local function results_dir(project)
   local root = vim.fs.joinpath(vim.fn.stdpath("cache"), "dotnet-cli", "tests")
   local name = vim.fn.fnamemodify(project, ":t:r"):gsub("[^%w_.-]", "_")
-  local path = vim.fs.joinpath(root, name .. "-" .. tostring(vim.uv.hrtime()))
+  local path = vim.fs.joinpath(root, name .. "-" .. timestamp())
   vim.fn.mkdir(path, "p")
   return path
 end
@@ -312,6 +318,60 @@ local function line_collector(output)
       output[open] = output[open] .. text
     end
   end
+end
+
+-- Exit code of Microsoft.Testing.Platform when it found no test to run or list.
+local MTP_ZERO_TESTS = 8
+
+---Return whether the VSTest reports of a run count a test. A project that is no
+---test project writes no report.
+---@param directory string
+---@return boolean
+local function reports_tests(directory)
+  for name in vim.fs.dir(directory) do
+    if name:find("%.trx$") then
+      local lines = vim.fn.readfile(vim.fs.joinpath(directory, name))
+      local total = table.concat(lines, "\n"):match('<Counters%s+total="(%d+)"')
+      if (tonumber(total) or 0) > 0 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+---Return whether a VSTest list names a test. The .NET CLI translates its
+---messages, but it always indents a test name by four spaces.
+---@param output string[]
+---@return boolean
+local function lists_tests(output)
+  for _, line in ipairs(output) do
+    if line:find("^    %S") then
+      return true
+    end
+  end
+  return false
+end
+
+---Return whether a finished run or list had no tests. VSTest then exits with 0.
+---@param runner "vstest"|"mtp"
+---@param mode string
+---@param code integer
+---@param directory string
+---@param output string[]
+---@return boolean
+local function had_no_tests(runner, mode, code, directory, output)
+  if runner == "mtp" then
+    return code == MTP_ZERO_TESTS
+  end
+  if code ~= 0 then
+    return false
+  end
+
+  if mode == "discover" then
+    return not lists_tests(output)
+  end
+  return not reports_tests(directory)
 end
 
 local function run_test(ctx, project, mode, filter)
@@ -339,13 +399,13 @@ local function run_test(ctx, project, mode, filter)
 
   local out_dir = results_dir(project)
   local output = {}
+  local empty = false
   local cmd = M.command(project, mode, {
     root = selected.root,
     configuration = selected.configuration,
     tfm = selected.tfm,
     filter = filter,
     results_dir = out_dir,
-    trx_filename = "results.trx",
     capabilities = capabilities,
     runner = capabilities.runner,
   })
@@ -353,6 +413,12 @@ local function run_test(ctx, project, mode, filter)
     cwd = selected.root,
     on_stdout = line_collector(output),
     on_stderr = line_collector(output),
+    failure = function(code)
+      empty = had_no_tests(capabilities.runner, mode, code, out_dir, output)
+      if empty then
+        return "  No tests " .. (mode == "discover" and "found" or "ran")
+      end
+    end,
     on_exit = function(code)
       vim.schedule(function()
         local locations = parsers.stack_locations(output)
@@ -365,7 +431,7 @@ local function run_test(ctx, project, mode, filter)
         end
         ctx:append("Test artifacts: " .. out_dir)
         if mode == "selected" then
-          last_failed[project] = code ~= 0 and filter or nil
+          last_failed[project] = code ~= 0 and not empty and filter or nil
         end
       end)
     end,

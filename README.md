@@ -63,7 +63,7 @@ The right panel shows the `dotnet build` output and its status. Project lists sh
 | --- | --- |
 | Workspace | Select the startup project, solution, build configuration, target framework and `launchSettings.json` Project profile. Each workspace root keeps its selection. |
 | Build and run | Build, run, watch run or test, restore, clean and format. Interactive jobs accept line input in the output panel. |
-| Test Explorer | Discover tests, run all or one test, rerun the last failed test, collect coverage, and send source locations to quickfix. VSTest and Microsoft.Testing.Platform use different options. |
+| Test Explorer | Discover tests, run all or one test, rerun the last failed test, collect coverage, and send source locations to quickfix. VSTest and Microsoft.Testing.Platform use different options. A run or a list without tests ends with `No tests ran` or `No tests found`. |
 | Packages and solutions | List direct, transitive, outdated and vulnerable packages. Add, update or remove packages, edit central versions, use a lockfile, and manage NuGet sources, projects and solutions. |
 | Local tooling | List or restore local tools and workloads, run EF Core actions, and manage user secrets and the HTTPS development certificate. Secret values never appear in the output. |
 | Diagnostics and delivery | Collect counters, traces or dumps from a local process. Pack a NuGet package, publish to a local path, or create an item from a template. |

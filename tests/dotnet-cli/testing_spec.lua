@@ -2,10 +2,12 @@ local job = require("dotnet-cli.job")
 local sdk = require("dotnet-cli.sdk")
 local testing = require("dotnet-cli.commands.testing")
 
----Run all tests of a project in a real manager page with a stubbed process.
+---Run an entry of Test Explorer in a real manager page with a stubbed process.
 ---@param root string
+---@param row? integer entry of the page, by default Run All
 ---@return table options options of the `jobstart` call
-local function run_all(root)
+---@return string[] argv
+local function run_all(root, row)
   local project = vim.fs.joinpath(root, "Tests.csproj")
   vim.fn.writefile({}, project)
   local workspace = require("dotnet-cli.workspace")
@@ -13,23 +15,24 @@ local function run_all(root)
   workspace.activate(root)
   workspace.select_project(project, { root = root })
 
-  local jobstart, options = vim.fn.jobstart, nil
-  vim.fn.jobstart = function(_, opts)
-    options = opts
+  local jobstart, options, argv = vim.fn.jobstart, nil, nil
+  vim.fn.jobstart = function(command, opts)
+    options, argv = opts, command
     return 7
   end
   require("comet").open(
     { testing.spec },
-    { session_id = "testing-spec", insert_mode = false }
+    { session_id = "testing-spec:" .. root, insert_mode = false }
   )
   local action = require("comet.action")
   local ok, err = pcall(function()
     action.run_selected() -- Test Explorer
-    action.run_selected() -- Run All
+    action.move((row or 1) - 1)
+    action.run_selected()
   end)
   vim.fn.jobstart = jobstart
   assert(ok, err)
-  return assert(options, "no test process started")
+  return assert(options, "no test process started"), argv
 end
 
 describe("testing command", function()
@@ -77,6 +80,112 @@ describe("testing command", function()
     require("comet.ui.window").close()
   end)
 
+  ---@param argv string[]
+  ---@return string
+  local function results_directory(argv)
+    for index, value in ipairs(argv) do
+      if value == "--results-directory" then
+        return argv[index + 1]
+      end
+    end
+    error("no results directory")
+  end
+
+  it("gives each run a sortable results directory", function()
+    local names = {}
+    for index = 1, 3 do
+      local _, argv = run_all(tmp)
+      names[index] = vim.fs.basename(results_directory(argv))
+      require("comet.ui.window").close()
+      require("comet.state").running_tasks = {}
+      assert.is_truthy(names[index]:match("^Tests%-%d+T%d+Z%-%d+$"))
+    end
+    assert.is_true(names[1] < names[2] and names[2] < names[3])
+  end)
+
+  -- The files and codes are those of SDK 10.0.404 and 11.0.101.
+  local results = {
+    {
+      "a VSTest run of an empty project",
+      trx = { 0 },
+      expect = "No tests ran",
+    },
+    { "a VSTest run of another project", trx = {}, expect = "No tests ran" },
+    {
+      "a VSTest run with tests in one framework",
+      trx = { 0, 2 },
+      expect = "Completed successfully",
+    },
+    {
+      "a failed VSTest build",
+      trx = {},
+      code = 1,
+      expect = "Failed  (exit code 1)",
+    },
+    {
+      "a VSTest list of an empty project",
+      row = 2,
+      output = { "The following Tests are available:", "No test is available" },
+      expect = "No tests found",
+    },
+    {
+      "a VSTest list with tests",
+      row = 2,
+      output = { "The following Tests are available:", "    Sample.Good" },
+      expect = "Completed successfully",
+    },
+    {
+      "an MTP run without tests",
+      mtp = true,
+      code = 8,
+      expect = "No tests ran",
+    },
+    {
+      "an MTP list without tests",
+      mtp = true,
+      row = 2,
+      code = 8,
+      expect = "No tests found",
+    },
+    { "an MTP pass", mtp = true, expect = "Completed successfully" },
+    {
+      "a failed MTP run",
+      mtp = true,
+      code = 2,
+      expect = "Failed  (exit code 2)",
+    },
+  }
+  for _, case in ipairs(results) do
+    it("reports " .. case[1], function()
+      if case.mtp then
+        vim.env.DOTNET_TEST_RUNNER = "Microsoft.Testing.Platform"
+        job.run_sync = function()
+          return { "--list-tests" }, true
+        end
+      end
+      local options, argv = run_all(tmp, case.row)
+      for index, total in ipairs(case.trx or {}) do
+        vim.fn.writefile(
+          { ('<Counters total="%d" executed="%d" />'):format(total, total) },
+          ("%s/results_%d.trx"):format(results_directory(argv), index)
+        )
+      end
+      options.on_stdout(7, vim.list_extend(case.output or {}, { "" }))
+      options.on_exit(7, case.code or 0, "exit")
+
+      local S = require("comet.state").get()
+      local text = table.concat(
+        vim.api.nvim_buf_get_lines(S.output_buf, 0, -1, false),
+        "\n"
+      )
+      require("comet.ui.window").close()
+      assert.is_truthy(text:find(case.expect, 1, true), text)
+      if case.expect ~= "Completed successfully" then
+        assert.is_nil(text:find("Completed successfully", 1, true))
+      end
+    end)
+  end
+
   it("uses the nearest global.json runner setting", function()
     vim.fn.mkdir(vim.fs.joinpath(tmp, "src", "Tests"), "p")
     vim.fn.writefile(
@@ -105,7 +214,6 @@ describe("testing command", function()
       tfm = "net8.0",
       filter = "Tests.Sample.Run",
       results_dir = "results",
-      trx_filename = "run.trx",
     })
     assert.are.same({
       "dotnet",
@@ -120,7 +228,7 @@ describe("testing command", function()
       "--results-directory",
       "results",
       "--logger",
-      "trx;LogFileName=run.trx",
+      "trx;LogFilePrefix=results",
     }, cmd)
   end)
 

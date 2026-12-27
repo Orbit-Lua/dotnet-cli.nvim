@@ -23,6 +23,7 @@ describe("manager output colors", function()
       ["  Restored /src/App.csproj (in 90 ms)."] = "DiagnosticOk",
       ["Passed!  - Failed:     0, Passed:     2"] = "DiagnosticOk",
       ["Test run summary: Failed!"] = "DiagnosticError",
+      ["  No tests ran"] = "DiagnosticWarn",
     }
     local lines = vim.tbl_keys(expected)
     require("comet.context").make("Build"):write(lines)

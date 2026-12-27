@@ -17,6 +17,7 @@ local M = {}
 ---@field stderr_buffered boolean?
 ---@field on_stdout fun(id: integer, data: string[], event: string)?
 ---@field on_stderr fun(id: integer, data: string[], event: string)?
+---@field failure fun(code: integer): string? result line of a failed run, also for exit code 0
 ---@field on_exit fun(code: integer, event: string, ctx: CometCtx?, job_id: integer)?
 
 ---@class JobSpec: JobOpts
@@ -110,8 +111,10 @@ end
 ---@return fun(code: integer, event: string, job_ctx?: CometCtx, id: integer)
 local function exit_reporter(opts, on_complete)
   return function(code, event, job_ctx, id)
+    local failure = opts.failure and opts.failure(code)
+    local passed = code == 0 and not failure
     separate(job_ctx)
-    if code == 0 then
+    if passed then
       emit(job_ctx, "append", "✓  Completed successfully")
       if on_complete then
         vim.schedule(function()
@@ -119,13 +122,17 @@ local function exit_reporter(opts, on_complete)
         end)
       end
     else
-      emit(job_ctx, "append", "  Failed  (exit code " .. code .. ")")
+      emit(
+        job_ctx,
+        "append",
+        failure or "  Failed  (exit code " .. code .. ")"
+      )
       emit(job_ctx, "error", id)
     end
     if opts.on_exit then
       opts.on_exit(code, event, job_ctx, id)
     end
-    if code == 0 then
+    if passed then
       vim.schedule(function()
         emit(job_ctx, "done", id)
       end)

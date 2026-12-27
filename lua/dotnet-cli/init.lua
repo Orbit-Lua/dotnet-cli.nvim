@@ -14,6 +14,7 @@ local OUTPUT_RULES = {
   { pattern = [[Restored\s]], highlight = "DiagnosticOk" },
   { pattern = "Passed!", highlight = "DiagnosticOk" },
   { pattern = "Failed!", highlight = "DiagnosticError" },
+  { pattern = [[No tests \(ran\|found\)]], highlight = "DiagnosticWarn" },
 }
 
 ---Open the Dotnet Manager UI.
