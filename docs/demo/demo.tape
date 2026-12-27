@@ -77,7 +77,10 @@ Wait+Screen /Hello from dotnet-cli\.nvim!/
 Wait+Screen /Output Main \[Done\]/
 Sleep 3s
 
-# Beat 6: the shell runs the assembly of beat 4.
+# Beat 6: the shell runs the assembly of beat 4. Run left the focus in the output
+# panel, so the first key only leaves that panel.
+Escape
+Sleep 400ms
 Escape
 Sleep 400ms
 Type ":q"
