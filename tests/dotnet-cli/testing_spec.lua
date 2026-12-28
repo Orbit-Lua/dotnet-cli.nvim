@@ -2,9 +2,9 @@ local job = require("dotnet-cli.job")
 local sdk = require("dotnet-cli.sdk")
 local testing = require("dotnet-cli.commands.testing")
 
----Run an entry of Test Explorer in a real manager page with a stubbed process.
+---Run a test entry in a real manager page with a stubbed process.
 ---@param root string
----@param row? integer entry of the page, by default Run All
+---@param row? integer entry of Test Explorer, by default Run All; 0 runs Test
 ---@return table options options of the `jobstart` call
 ---@return string[] argv
 local function run_all(root, row)
@@ -21,14 +21,16 @@ local function run_all(root, row)
     return 7
   end
   require("comet").open(
-    { testing.spec },
+    { row == 0 and require("dotnet-cli.commands.test").spec or testing.spec },
     { session_id = "testing-spec:" .. root, insert_mode = false }
   )
   local action = require("comet.action")
   local ok, err = pcall(function()
-    action.run_selected() -- Test Explorer
-    action.move((row or 1) - 1)
     action.run_selected()
+    if row ~= 0 then
+      action.move((row or 1) - 1)
+      action.run_selected()
+    end
   end)
   vim.fn.jobstart = jobstart
   assert(ok, err)
@@ -115,6 +117,25 @@ describe("testing command", function()
       "a VSTest run with tests in one framework",
       trx = { 0, 2 },
       expect = "Completed successfully",
+    },
+    {
+      "Test for an empty VSTest project",
+      row = 0,
+      trx = { 0 },
+      expect = "No tests ran",
+    },
+    {
+      "Test for a VSTest project with tests",
+      row = 0,
+      trx = { 2 },
+      expect = "Completed successfully",
+    },
+    {
+      "Test for an MTP project without tests",
+      mtp = true,
+      row = 0,
+      code = 8,
+      expect = "No tests ran",
     },
     {
       "a failed VSTest build",

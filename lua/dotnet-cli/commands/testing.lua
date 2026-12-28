@@ -294,7 +294,10 @@ local function timestamp()
   return ("%sZ-%06d"):format(os.date("!%Y%m%dT%H%M%S", seconds), microseconds)
 end
 
-local function results_dir(project)
+---Create the results directory of one test run.
+---@param project string
+---@return string
+M.results_dir = function(project)
   local root = vim.fs.joinpath(vim.fn.stdpath("cache"), "dotnet-cli", "tests")
   local name = vim.fn.fnamemodify(project, ":t:r"):gsub("[^%w_.-]", "_")
   local path = vim.fs.joinpath(root, name .. "-" .. timestamp())
@@ -374,6 +377,19 @@ local function had_no_tests(runner, mode, code, directory, output)
   return not reports_tests(directory)
 end
 
+---Return the result line of a finished run or list without tests.
+---@param runner "vstest"|"mtp"
+---@param mode string
+---@param code integer
+---@param directory string results directory of the run
+---@param output string[]
+---@return string?
+M.no_tests_line = function(runner, mode, code, directory, output)
+  if had_no_tests(runner, mode, code, directory, output) then
+    return "  No tests " .. (mode == "discover" and "found" or "ran")
+  end
+end
+
 local function run_test(ctx, project, mode, filter)
   local selected = workspace.current()
   local capabilities, err = M.capabilities(project, { root = selected.root })
@@ -397,7 +413,7 @@ local function run_test(ctx, project, mode, filter)
     return
   end
 
-  local out_dir = results_dir(project)
+  local out_dir = M.results_dir(project)
   local output = {}
   local empty = false
   local cmd = M.command(project, mode, {
@@ -414,10 +430,10 @@ local function run_test(ctx, project, mode, filter)
     on_stdout = line_collector(output),
     on_stderr = line_collector(output),
     failure = function(code)
-      empty = had_no_tests(capabilities.runner, mode, code, out_dir, output)
-      if empty then
-        return "  No tests " .. (mode == "discover" and "found" or "ran")
-      end
+      local line =
+        M.no_tests_line(capabilities.runner, mode, code, out_dir, output)
+      empty = line ~= nil
+      return line
     end,
     on_exit = function(code)
       vim.schedule(function()

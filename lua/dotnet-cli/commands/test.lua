@@ -14,14 +14,21 @@ M.spec = {
   action = function(ctx)
     common.project(ctx, function(f, c)
       local state = workspace.current()
-      common.run(
-        c,
-        testing.command(f, "all", {
-          root = state.root,
-          configuration = state.configuration,
-          tfm = state.tfm,
-        })
-      )
+      local runner = testing.runner(state.root) or "vstest"
+      -- VSTest tells only in its report whether a test ran.
+      local results = runner == "vstest" and testing.results_dir(f) or nil
+      local command = testing.command(f, "all", {
+        root = state.root,
+        runner = runner,
+        configuration = state.configuration,
+        tfm = state.tfm,
+        results_dir = results,
+      })
+      common.run(c, command, {
+        failure = function(code)
+          return testing.no_tests_line(runner, "all", code, results or "", {})
+        end,
+      })
     end)
   end,
 }
